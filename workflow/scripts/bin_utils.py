@@ -125,6 +125,31 @@ def filter_bins(quality_report, source, destination, extension, min_completeness
         )
 
 
+def subset_quality(quality_report, genomes, output):
+    """Keep quality rows for the genomes present in a directory."""
+    stems = set()
+    for path in sorted(Path(genomes).iterdir()):
+        if path.is_file() and path.name.endswith(".fna"):
+            stems.add(path.stem)
+    if not stems:
+        raise ValueError(f"No .fna genomes in {genomes}")
+    with Path(quality_report).open(newline="") as handle:
+        reader = csv.DictReader(handle, delimiter="\t")
+        fields = reader.fieldnames or []
+        if "Name" not in fields:
+            raise ValueError(f"Quality report requires a Name column: {quality_report}")
+        rows = [row for row in reader if quality_name(row["Name"]) in stems]
+    missing = stems - {quality_name(row["Name"]) for row in rows}
+    if missing:
+        raise ValueError(f"Genomes missing from quality report: {', '.join(sorted(missing))}")
+    if not rows:
+        raise ValueError(f"No matching genomes in quality report: {quality_report}")
+    with Path(output).open("w", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=fields, delimiter="\t")
+        writer.writeheader()
+        writer.writerows(rows)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -142,12 +167,18 @@ def main():
     quality.add_argument("--min-completeness", type=float, required=True)
     quality.add_argument("--max-contamination", type=float, required=True)
     quality.add_argument("--report", help="Write a bin quality TSV")
+    subset = commands.add_parser("subset-quality", help="Keep CheckM2 rows for genomes present in a directory")
+    subset.add_argument("quality_report")
+    subset.add_argument("genomes")
+    subset.add_argument("output")
     args = parser.parse_args()
     if args.command == "normalize":
         normalize_bins(args.source, args.destination, args.extension, args.skip_empty, args.report)
-    else:
+    elif args.command == "filter-quality":
         filter_bins(args.quality_report, args.source, args.destination, args.extension,
                     args.min_completeness, args.max_contamination, args.report)
+    else:
+        subset_quality(args.quality_report, args.genomes, args.output)
 
 
 if __name__ == "__main__":
