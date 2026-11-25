@@ -85,3 +85,38 @@ rule refinem_filter:
                 --report {output.filtered:q}/bin_retention.tsv
         }} > {log:q} 2>&1
         """
+
+
+rule mags_qc:
+    input:
+        filtered=rules.refinem_filter.output.filtered,
+        database=database_ready("checkm2")
+    output:
+        qc=directory(REFINEM + "/qc")
+    threads: setting("mags_qc", "threads")
+    resources:
+        slurm_partition=setting("mags_qc", "partition"),
+        runtime=setting("mags_qc", "runtime"),
+        slurm_account=config["slurm_account"]
+    params:
+        bins=lambda wc, input: str(Path(input.filtered) / "bins"),
+        checkm2_db=lambda wc: checkm2_database_file(),
+        completeness=config.get("mags", {}).get("completeness", 50),
+        contamination=config.get("mags", {}).get("contamination", 50),
+    conda: ENVS["checkm2"]
+    log: "logs/mags_qc/{sample}.log"
+    shell:
+        r"""
+        limit_threads 1
+        {{
+            database_path={params.checkm2_db:q}
+            if [[ -n "$database_path" ]]; then export CHECKM2DB="$database_path"; fi
+            mkdir -p {output.qc:q}/checkm2 {output.qc:q}/bins
+            checkm2 predict -i {params.bins:q} -o {output.qc:q}/checkm2 -t {threads} -x fa --allmodels
+            require_nonempty {output.qc:q}/checkm2/quality_report.tsv
+            {PYTHON:q} {BIN_UTILS:q} filter-quality {output.qc:q}/checkm2/quality_report.tsv \
+                {params.bins:q} {output.qc:q}/bins --extension fa \
+                --min-completeness {params.completeness} --max-contamination {params.contamination} \
+                --report {output.qc:q}/bin_quality.tsv
+        }} > {log:q} 2>&1
+        """

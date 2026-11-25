@@ -465,6 +465,8 @@ scaffold_stats -> outliers -> filter_bins
 
 RefineM 需要 `refinement.enabled: true`。可在 `refinem` 中修改这些参数，或设置 `enabled: false` 关闭过滤。空 bin 会从最终结果中删除并记录在 `bin_retention.tsv` 中；如果没有任何 bin 保留，规则将失败。
 
+由于 RefineM 会移除 contig，可能降低 bin 的完整度，因此过滤后的 bins 会先用 CheckM2 重新评估，再导出为最终 MAGs：低于 `mags.completeness` 或高于 `mags.contamination`（默认均为 50）的 bin 会被移除并记录在 `bin_quality.tsv` 中。
+
 参见 [RefineM 官方污染识别流程](https://github.com/donovan-h-parks/RefineM#identifying-potential-contamination)。
 
 ### dRep 去冗余
@@ -482,7 +484,7 @@ dRep 为可选步骤，由 `drep.sample` 和 `drep.cross_sample` 控制（默认
 
 CheckM 和 CheckM2 会对 **RefineM 过滤后**的最终 MAGs 重新评估。Binette 的中间质量表只描述过滤前的 bins。
 
-由于 RefineM 可能同时降低污染度和完整度，下游判断应以过滤后的 CheckM 和 CheckM2 报告为准。
+由于 RefineM 可能同时降低污染度和完整度，上述 RefineM 后的 CheckM2 过滤会在导出前剔除低于 `mags` 阈值的 bins；下游判断应以最终的 CheckM 和 CheckM2 报告为准。
 
 可以在 `analysis` 中关闭以下分支：
 
@@ -492,7 +494,7 @@ CheckM 和 CheckM2 会对 **RefineM 过滤后**的最终 MAGs 重新评估。Bin
 - 独立 CheckM 评估
 - 独立 CheckM2 评估
 
-关闭独立 CheckM2 分支不会移除 Binette 对 CheckM2 数据库的依赖。关闭独立 CheckM 分支也不会移除 COMEBin 对 CheckM1 数据库的依赖。
+关闭独立 CheckM2 分支不会移除 Binette 对 CheckM2 数据库的依赖。关闭独立 CheckM 分支也不会移除 COMEBin 对 CheckM1 数据库的依赖。RefineM 后的质量过滤同样使用 CheckM2，因此只要启用了 RefineM 过滤，就仍然需要 CheckM2 数据库。
 
 ### 分类注释
 
@@ -541,6 +543,7 @@ CoverM 基于组装 BAM 以两种模式计算丰度：`coverm contig`，以及�
 | `04_binning/depth/` | 共享的 per-contig 深度文件与 MaxBin2 丰度文件（选中基于深度的分箱工具时） |
 | `05_refinement/<sample>/` | Binette `final_bins/` 和过滤前质量表（需要 `refinement.enabled: true`） |
 | `05_refinem/<sample>/` | scaffold 统计、离群表、过滤后的 bins 和保留记录（需要 `refinement.enabled: true` 和 `refinem.enabled: true`） |
+| `05_refinem/<sample>/qc/` | CheckM2 质量报告、`bin_quality.tsv`，以及通过最终 `mags` 质量过滤的 bins |
 | `06_mags/<sample>/*.fna` | 归一化后的每样本 MAGs；启用 `drep.sample` 时为去冗余前的输入 |
 | `06_drep/<sample>/` | 样本内 dRep 的 MAGs、CheckM2 报告与 dRep 输出（启用时） |
 | `12_drep/` | 跨样本 MAG 汇总、CheckM2 报告与 dRep 输出（启用时） |

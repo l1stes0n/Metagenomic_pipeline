@@ -40,7 +40,7 @@ DISABLED = {
         ("gtdbtk", config["analysis"]["gtdbtk"]),
         ("pyrodigal", config["analysis"]["genes"]),
         ("checkm", config["analysis"]["checkm"]),
-        ("checkm2", config["analysis"]["checkm2"] or DREP_ENABLED),
+        ("checkm2", config["analysis"]["checkm2"] or DREP_ENABLED or REFINEM_ENABLED),
         ("bakta", BAKTA_ENABLED),
         ("drep", DREP_ENABLED),
     )
@@ -79,7 +79,8 @@ MAGS = ROOT + "/06_mags/{sample}"
 MAGS_SOURCE = ROOT + "/06_drep/{sample}/mags" if DREP_SAMPLE else MAGS
 
 if REFINEM_ENABLED:
-    MAGS_BINS = REFINEM + "/filtered"
+    # RefineM can lower completeness, so bins are re-checked by CheckM2 before export.
+    MAGS_BINS = REFINEM + "/qc"
     MAGS_BINS_SUBDIR = "bins"
 elif REFINEMENT_ENABLED:
     MAGS_BINS = REFINEMENT

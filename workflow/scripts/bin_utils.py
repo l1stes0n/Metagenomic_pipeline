@@ -1,15 +1,21 @@
 #!/usr/bin/env python3
-"""Normalize FASTA extensions/headers without changing contig IDs."""
+"""Normalize or filter bin FASTA files without changing contig IDs."""
 import argparse
 import csv
 import gzip
 from pathlib import Path
 
 
+FASTA_SUFFIXES = (".fa", ".fna", ".fasta", ".fa.gz", ".fna.gz", ".fasta.gz")
+
+
+def bin_name(path):
+    return path.name.removesuffix(".gz").rsplit(".", 1)[0]
+
+
 def normalize_bins(source, destination, extension, skip_empty=False, report=None):
     source, destination = Path(source), Path(destination)
-    files = sorted(p for p in source.iterdir() if p.is_file() and
-                   any(p.name.endswith(s) for s in (".fa", ".fna", ".fasta", ".fa.gz", ".fna.gz", ".fasta.gz")))
+    files = sorted(p for p in source.iterdir() if p.is_file() and p.name.endswith(FASTA_SUFFIXES))
     if not files:
         raise ValueError(f"No bin FASTA files in {source}")
     destination.mkdir(parents=True, exist_ok=True)
@@ -18,7 +24,7 @@ def normalize_bins(source, destination, extension, skip_empty=False, report=None
     names = set()
     records = []
     for source_file in files:
-        name = source_file.name.removesuffix(".gz").rsplit(".", 1)[0]
+        name = bin_name(source_file)
         if name in names:
             raise ValueError(f"Duplicate bin basename: {name}")
         names.add(name)
@@ -55,6 +61,70 @@ def normalize_bins(source, destination, extension, skip_empty=False, report=None
         raise ValueError(f"No nonempty bins remain in {source}")
 
 
+def quality_name(value):
+    name = Path(str(value).strip()).name.removesuffix(".gz")
+    for suffix in (".fa", ".fna", ".fasta"):
+        if name.endswith(suffix):
+            return name[: -len(suffix)]
+    return name
+
+
+def filter_bins(quality_report, source, destination, extension, min_completeness, max_contamination, report=None):
+    """Copy bins that pass CheckM2 completeness/contamination thresholds."""
+    source, destination = Path(source), Path(destination)
+    bins = {}
+    for path in sorted(source.iterdir()):
+        if path.is_file() and path.name.endswith(FASTA_SUFFIXES):
+            name = bin_name(path)
+            if name in bins:
+                raise ValueError(f"Duplicate bin basename: {name}")
+            bins[name] = path
+    if not bins:
+        raise ValueError(f"No bin FASTA files in {source}")
+    destination.mkdir(parents=True, exist_ok=True)
+    if any(destination.iterdir()):
+        raise ValueError(f"Refusing to mix bins with existing files in {destination}")
+    with Path(quality_report).open(newline="") as handle:
+        rows = list(csv.DictReader(handle, delimiter="\t"))
+    if not rows:
+        raise ValueError(f"Empty quality report: {quality_report}")
+    if not {"Name", "Completeness", "Contamination"}.issubset(rows[0]):
+        raise ValueError(f"Quality report requires Name, Completeness and Contamination columns: {quality_report}")
+    records = []
+    seen = set()
+    retained = 0
+    for row in rows:
+        name = quality_name(row["Name"])
+        path = bins.get(name)
+        if path is None:
+            raise ValueError(f"Quality report entry is missing from {source}: {row['Name']}")
+        seen.add(name)
+        completeness = float(row["Completeness"])
+        contamination = float(row["Contamination"])
+        passed = completeness >= min_completeness and contamination <= max_contamination
+        records.append((name, completeness, contamination, "retained" if passed else "removed"))
+        if not passed:
+            continue
+        opener = gzip.open if path.suffix == ".gz" else open
+        with opener(path, "rt") as src, (destination / f"{name}.{extension}").open("w") as dst:
+            for line in src:
+                dst.write(line)
+        retained += 1
+    unreported = set(bins) - seen
+    if unreported:
+        raise ValueError(f"Bins missing from quality report: {', '.join(sorted(unreported))}")
+    if report:
+        with Path(report).open("w", newline="") as handle:
+            writer = csv.writer(handle, delimiter="\t")
+            writer.writerow(["bin", "completeness", "contamination", "status"])
+            writer.writerows(records)
+    if not retained:
+        raise ValueError(
+            "No bins pass the final MAG quality thresholds "
+            f"(completeness >= {min_completeness}, contamination <= {max_contamination})"
+        )
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -64,8 +134,20 @@ def main():
     bins.add_argument("--extension", choices=("fa", "fna"), required=True)
     bins.add_argument("--skip-empty", action="store_true", help="Record and omit bins emptied by RefineM")
     bins.add_argument("--report", help="Write a bin retention TSV")
+    quality = commands.add_parser("filter-quality", help="Keep bins passing CheckM2 quality thresholds")
+    quality.add_argument("quality_report")
+    quality.add_argument("source")
+    quality.add_argument("destination")
+    quality.add_argument("--extension", choices=("fa", "fna"), required=True)
+    quality.add_argument("--min-completeness", type=float, required=True)
+    quality.add_argument("--max-contamination", type=float, required=True)
+    quality.add_argument("--report", help="Write a bin quality TSV")
     args = parser.parse_args()
-    normalize_bins(args.source, args.destination, args.extension, args.skip_empty, args.report)
+    if args.command == "normalize":
+        normalize_bins(args.source, args.destination, args.extension, args.skip_empty, args.report)
+    else:
+        filter_bins(args.quality_report, args.source, args.destination, args.extension,
+                    args.min_completeness, args.max_contamination, args.report)
 
 
 if __name__ == "__main__":

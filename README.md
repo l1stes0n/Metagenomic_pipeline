@@ -465,6 +465,8 @@ It uses the assembly FASTA, Binette bins, and the original assembly BAM. Default
 
 RefineM requires `refinement.enabled: true`. Configure these values under `refinem`, or set `enabled: false` to disable filtering. Empty bins are removed and recorded in `bin_retention.tsv`; the rule fails if no bins remain.
 
+Because RefineM removes contigs, it can lower a bin's completeness. The filtered bins are therefore re-assessed with CheckM2 before the final MAGs are exported: bins below `mags.completeness` or above `mags.contamination` (both default 50) are removed and listed in `bin_quality.tsv`.
+
 See the [official RefineM contamination-identification workflow](https://github.com/donovan-h-parks/RefineM#identifying-potential-contamination).
 
 ### dRep Dereplication
@@ -482,7 +484,7 @@ See the [dRep documentation](https://drep.readthedocs.io/en/latest/).
 
 CheckM and CheckM2 reassess the final MAGs **after RefineM filtering**. Binette's intermediate quality table describes pre-filtering bins only.
 
-Because RefineM may reduce both contamination and completeness, use the post-filtering CheckM and CheckM2 reports for downstream decisions.
+Because RefineM may reduce both contamination and completeness, the post-RefineM CheckM2 filter described above drops bins below the `mags` thresholds before export. Use the final CheckM and CheckM2 reports for downstream decisions.
 
 The `analysis` configuration can disable the following branches:
 
@@ -492,7 +494,7 @@ The `analysis` configuration can disable the following branches:
 - Independent CheckM assessment
 - Independent CheckM2 assessment
 
-Disabling the independent CheckM2 branch does not remove Binette's dependency on the CheckM2 database. Disabling the independent CheckM branch does not remove COMEBin's dependency on the CheckM1 database.
+Disabling the independent CheckM2 branch does not remove Binette's dependency on the CheckM2 database. Disabling the independent CheckM branch does not remove COMEBin's dependency on the CheckM1 database. The post-RefineM quality filter also uses CheckM2, so its database is still needed whenever RefineM filtering runs.
 
 ### Taxonomy
 
@@ -541,6 +543,7 @@ See the [CoverM documentation](https://github.com/wwood/CoverM).
 | `04_binning/depth/` | Shared per-contig depth and MaxBin2 abundance files (when a coverage-based binner is selected) |
 | `05_refinement/<sample>/` | Binette `final_bins/` and pre-filtering quality table (requires `refinement.enabled: true`) |
 | `05_refinem/<sample>/` | Scaffold statistics, outlier tables, filtered bins, and retention records (requires `refinement.enabled: true` and `refinem.enabled: true`) |
+| `05_refinem/<sample>/qc/` | CheckM2 quality report, `bin_quality.tsv`, and bins passing the final `mags` quality filter |
 | `06_mags/<sample>/*.fna` | Normalized per-sample MAGs; pre-dereplication input when `drep.sample` is enabled |
 | `06_drep/<sample>/` | Within-sample dRep MAGs, CheckM2 report, and dRep output (when enabled) |
 | `12_drep/` | Cross-sample MAG pool, CheckM2 report, and dRep output (when enabled) |

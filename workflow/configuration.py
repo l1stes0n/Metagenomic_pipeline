@@ -7,7 +7,7 @@ from pathlib import Path
 STEPS = (
     "environment_ready", "prepare_database", "read_qc", "assembly", "index", "mapping", "sort_bam", "comebin", "semibin2",
     "metacat", "refinement", "binning_depth", "metabat2", "maxbin2", "refinem_stats", "refinem_outliers", "refinem_filter",
-    "prepare_mags", "gtdbtk", "genes", "bakta", "coverm_contig",
+    "mags_qc", "prepare_mags", "gtdbtk", "genes", "bakta", "coverm_contig",
     "coverm_genome", "checkm", "checkm2", "drep", "drep_cross",
 )
 
@@ -156,6 +156,13 @@ def validate_config(config):
             raise ValueError(f"refinem.{key} must be between 0 and 1")
     if config["refinem"]["report_type"] not in ("any", "all"):
         raise ValueError("refinem.report_type must be any or all")
+    mags = config.get("mags", {})
+    if not isinstance(mags, dict):
+        raise ValueError("mags configuration must be a mapping")
+    for key in ("completeness", "contamination"):
+        value = mags.get(key, 50)
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100:
+            raise ValueError(f"mags.{key} must be an integer between 0 and 100")
     if not config["refinement"].get("enabled", True):
         if config["refinem"]["enabled"]:
             raise ValueError("refinem.enabled requires refinement.enabled")
