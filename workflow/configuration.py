@@ -104,7 +104,7 @@ def validate_config(config):
         value = drep.get(key, default)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= 1:
             raise ValueError(f"drep.{key} must be a number between 0 and 1")
-    for key, default in (("completeness", 75), ("contamination", 25)):
+    for key, default in (("completeness", 50), ("contamination", 50)):
         value = drep.get(key, default)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100:
             raise ValueError(f"drep.{key} must be a number between 0 and 100")

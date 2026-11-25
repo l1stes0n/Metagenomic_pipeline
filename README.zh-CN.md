@@ -476,7 +476,7 @@ dRep 为可选步骤，由 `drep.sample` 和 `drep.cross_sample` 控制（默认
 - 样本内（`drep.sample`）：对每个样本归一化后的 MAGs 先用 CheckM2 评估质量，再去冗余；后续所有下游分支改用 `06_drep/<sample>/mags/`。
 - 跨样本（`drep.cross_sample`）：汇总所有样本的最终 MAGs 去冗余，输出到 `12_drep/mags/`。
 
-阈值在 `drep` 中配置：`ani`（`-sa`，默认 0.95）、`coverage`（`-nc`，默认 0.1）、`completeness`（`-comp`，默认 75）、`contamination`（`-con`，默认 25）、`min_length`（`-l`，默认 50000）。CheckM2 质量通过 `--genomeInfo` 传入，其余 dRep 参数保持默认。去冗余前的 CheckM2 报告与下游 CheckM/CheckM2 分支相互独立。
+阈值在 `drep` 中配置：`ani`（`-sa`，默认 0.95）、`coverage`（`-nc`，默认 0.1）、`completeness`（`-comp`，默认 50）、`contamination`（`-con`，默认 50）、`min_length`（`-l`，默认 50000）。CheckM2 质量通过 `--genomeInfo` 传入，其余 dRep 参数保持默认。去冗余前的 CheckM2 报告与下游 CheckM/CheckM2 分支相互独立。
 
 参见 [dRep 文档](https://drep.readthedocs.io/en/latest/)。
 

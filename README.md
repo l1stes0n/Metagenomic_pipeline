@@ -476,7 +476,7 @@ dRep is optional and controlled by `drep.sample` and `drep.cross_sample` (both d
 - Within-sample (`drep.sample`): each sample's normalized MAGs are quality-checked with CheckM2 and dereplicated before the downstream branches, which then read `06_drep/<sample>/mags/`.
 - Cross-sample (`drep.cross_sample`): the final per-sample MAGs of all samples are pooled and dereplicated into `12_drep/mags/`.
 
-Thresholds are configured under `drep`: `ani` (`-sa`, default 0.95), `coverage` (`-nc`, default 0.1), `completeness` (`-comp`, default 75), `contamination` (`-con`, default 25), and `min_length` (`-l`, default 50000). CheckM2 quality is passed through `--genomeInfo` and all other dRep settings keep their defaults. The pre-dereplication CheckM2 reports are separate from the downstream CheckM and CheckM2 branches.
+Thresholds are configured under `drep`: `ani` (`-sa`, default 0.95), `coverage` (`-nc`, default 0.1), `completeness` (`-comp`, default 50), `contamination` (`-con`, default 50), and `min_length` (`-l`, default 50000). CheckM2 quality is passed through `--genomeInfo` and all other dRep settings keep their defaults. The pre-dereplication CheckM2 reports are separate from the downstream CheckM and CheckM2 branches.
 
 See the [dRep documentation](https://drep.readthedocs.io/en/latest/).
 

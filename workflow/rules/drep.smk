@@ -1,35 +1,63 @@
 """Optional dRep dereplication of per-sample and pooled MAGs."""
 
 if config.get("drep", {}).get("sample", False):
-    rule drep_checkm2:
-        input:
-            mags=MAGS,
-            database=database_ready("checkm2")
-        output:
-            checkm2=directory(ROOT + "/06_drep/{sample}/checkm2")
-        threads: setting("checkm2", "threads")
-        resources:
-            slurm_partition=setting("checkm2", "partition"),
-            runtime=setting("checkm2", "runtime"),
-            slurm_account=config["slurm_account"]
-        params:
-            database_path=checkm2_database_file(),
-            converter=str(WORKFLOW_ROOT / "workflow/scripts/drep_genome_info.py")
-        conda: ENVS["checkm2"]
-        log: "logs/drep_checkm2/{sample}.log"
-        shell:
-            r"""
-            limit_threads 1
-            {{
-                database_path={params.database_path:q}
-                if [[ -n "$database_path" ]]; then export CHECKM2DB="$database_path"; fi
-                checkm2 predict -i {input.mags:q} -o {output.checkm2:q} -t {threads} -x fna --allmodels
-                require_nonempty {output.checkm2:q}/quality_report.tsv
-                {PYTHON:q} {params.converter:q} --report {output.checkm2:q}/quality_report.tsv \
-                    --genomes {input.mags:q} --output {output.checkm2:q}/genome_info.csv
-                require_nonempty {output.checkm2:q}/genome_info.csv
-            }} > {log:q} 2>&1
-            """
+    if REFINEM_ENABLED:
+        # MAGs are unchanged copies of the bins already checked by mags_qc.
+        rule drep_checkm2:
+            input:
+                mags=MAGS,
+                qc=rules.mags_qc.output.qc
+            output:
+                checkm2=directory(ROOT + "/06_drep/{sample}/checkm2")
+            threads: 1
+            resources:
+                slurm_partition=setting("checkm2", "partition"),
+                runtime=setting("checkm2", "runtime"),
+                slurm_account=config["slurm_account"]
+            params:
+                converter=str(WORKFLOW_ROOT / "workflow/scripts/drep_genome_info.py")
+            log: "logs/drep_checkm2/{sample}.log"
+            shell:
+                r"""
+                limit_threads 1
+                {{
+                    mkdir -p {output.checkm2:q}
+                    cp {input.qc:q}/checkm2/quality_report.tsv {output.checkm2:q}/quality_report.tsv
+                    {PYTHON:q} {params.converter:q} --report {output.checkm2:q}/quality_report.tsv \
+                        --genomes {input.mags:q} --output {output.checkm2:q}/genome_info.csv
+                    require_nonempty {output.checkm2:q}/quality_report.tsv {output.checkm2:q}/genome_info.csv
+                }} > {log:q} 2>&1
+                """
+    else:
+        rule drep_checkm2:
+            input:
+                mags=MAGS,
+                database=database_ready("checkm2")
+            output:
+                checkm2=directory(ROOT + "/06_drep/{sample}/checkm2")
+            threads: setting("checkm2", "threads")
+            resources:
+                slurm_partition=setting("checkm2", "partition"),
+                runtime=setting("checkm2", "runtime"),
+                slurm_account=config["slurm_account"]
+            params:
+                database_path=checkm2_database_file(),
+                converter=str(WORKFLOW_ROOT / "workflow/scripts/drep_genome_info.py")
+            conda: ENVS["checkm2"]
+            log: "logs/drep_checkm2/{sample}.log"
+            shell:
+                r"""
+                limit_threads 1
+                {{
+                    database_path={params.database_path:q}
+                    if [[ -n "$database_path" ]]; then export CHECKM2DB="$database_path"; fi
+                    checkm2 predict -i {input.mags:q} -o {output.checkm2:q} -t {threads} -x fna --allmodels
+                    require_nonempty {output.checkm2:q}/quality_report.tsv
+                    {PYTHON:q} {params.converter:q} --report {output.checkm2:q}/quality_report.tsv \
+                        --genomes {input.mags:q} --output {output.checkm2:q}/genome_info.csv
+                    require_nonempty {output.checkm2:q}/genome_info.csv
+                }} > {log:q} 2>&1
+                """
 
     rule drep_sample:
         input:
@@ -44,11 +72,11 @@ if config.get("drep", {}).get("sample", False):
             runtime=setting("drep", "runtime"),
             slurm_account=config["slurm_account"]
         params:
-            ani=config["drep"]["ani"],
-            coverage=config["drep"]["coverage"],
-            completeness=config["drep"]["completeness"],
-            contamination=config["drep"]["contamination"],
-            min_length=config["drep"]["min_length"]
+            ani=config.get("drep", {}).get("ani", 0.95),
+            coverage=config.get("drep", {}).get("coverage", 0.1),
+            completeness=config.get("drep", {}).get("completeness", 50),
+            contamination=config.get("drep", {}).get("contamination", 50),
+            min_length=config.get("drep", {}).get("min_length", 50000)
         conda: ENVS["drep"]
         log: "logs/drep_sample/{sample}.log"
         shell:
@@ -126,11 +154,11 @@ if config.get("drep", {}).get("cross_sample", False):
             runtime=setting("drep_cross", "runtime"),
             slurm_account=config["slurm_account"]
         params:
-            ani=config["drep"]["ani"],
-            coverage=config["drep"]["coverage"],
-            completeness=config["drep"]["completeness"],
-            contamination=config["drep"]["contamination"],
-            min_length=config["drep"]["min_length"]
+            ani=config.get("drep", {}).get("ani", 0.95),
+            coverage=config.get("drep", {}).get("coverage", 0.1),
+            completeness=config.get("drep", {}).get("completeness", 50),
+            contamination=config.get("drep", {}).get("contamination", 50),
+            min_length=config.get("drep", {}).get("min_length", 50000)
         conda: ENVS["drep"]
         log: "logs/drep_cross.log"
         shell:

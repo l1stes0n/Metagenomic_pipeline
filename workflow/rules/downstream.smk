@@ -136,31 +136,54 @@ rule checkm:
         """
 
 
-rule checkm2:
-    input:
-        mags=MAGS_SOURCE,
-        database=database_ready("checkm2")
-    output:
-        qc=directory(ROOT + "/11_checkm2/{sample}")
-    threads: setting("checkm2", "threads")
-    resources:
-        slurm_partition=setting("checkm2", "partition"),
-        runtime=setting("checkm2", "runtime"),
-        slurm_account=config["slurm_account"]
-    params:
-        database_path=lambda wc: checkm2_database_file()
-    conda: ENVS["checkm2"]
-    log: "logs/checkm2/{sample}.log"
-    shell:
-        r"""
-        limit_threads 1
-        {{
-            database_path={params.database_path:q}
-            if [[ -n "$database_path" ]]; then export CHECKM2DB="$database_path"; fi
-            checkm2 predict -i {input.mags:q} -o {output.qc:q} -t {threads} -x fna --allmodels
-            require_nonempty {output.qc:q}/quality_report.tsv
-        }} > {log:q} 2>&1
-        """
+if REFINEM_ENABLED and not DREP_SAMPLE:
+    # These MAGs are unchanged copies of the bins checked by mags_qc.
+    rule checkm2:
+        input:
+            qc=rules.mags_qc.output.qc
+        output:
+            qc=directory(ROOT + "/11_checkm2/{sample}")
+        threads: 1
+        resources:
+            slurm_partition=setting("checkm2", "partition"),
+            runtime=setting("checkm2", "runtime"),
+            slurm_account=config["slurm_account"]
+        log: "logs/checkm2/{sample}.log"
+        shell:
+            r"""
+            limit_threads 1
+            {{
+                mkdir -p {output.qc:q}
+                cp -a {input.qc:q}/checkm2/. {output.qc:q}/
+                require_nonempty {output.qc:q}/quality_report.tsv
+            }} > {log:q} 2>&1
+            """
+else:
+    rule checkm2:
+        input:
+            mags=MAGS_SOURCE,
+            database=database_ready("checkm2")
+        output:
+            qc=directory(ROOT + "/11_checkm2/{sample}")
+        threads: setting("checkm2", "threads")
+        resources:
+            slurm_partition=setting("checkm2", "partition"),
+            runtime=setting("checkm2", "runtime"),
+            slurm_account=config["slurm_account"]
+        params:
+            database_path=lambda wc: checkm2_database_file()
+        conda: ENVS["checkm2"]
+        log: "logs/checkm2/{sample}.log"
+        shell:
+            r"""
+            limit_threads 1
+            {{
+                database_path={params.database_path:q}
+                if [[ -n "$database_path" ]]; then export CHECKM2DB="$database_path"; fi
+                checkm2 predict -i {input.mags:q} -o {output.qc:q} -t {threads} -x fna --allmodels
+                require_nonempty {output.qc:q}/quality_report.tsv
+            }} > {log:q} 2>&1
+            """
 
 
 rule bakta:
