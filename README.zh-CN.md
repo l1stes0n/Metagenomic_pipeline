@@ -314,9 +314,9 @@ Profile 使用官方 [Slurm executor 插件](https://snakemake.github.io/snakema
 
 `assembly.memory_gb` 仅设置 metaSPAdes 的程序内存上限（`metaspades.py -m`），`assembly.megahit_memory_gb` 仅设置 MEGAHIT 的程序内存上限（`megahit -m`），二者都不是 Slurm 内存请求。请根据组装节点的可用内存设置。
 
-minibwa 可能额外创建两个 I/O 线程，因此 mapping worker 数计算为 `max(1, threads - 2)`。BAM 排序和索引单独运行，`samtools -@` 使用 `threads - 1`。
+mapping 作业请求 `mapping` 和 `sort_bam` 两份线程预算之和：minibwa 使用 `mapping.threads - 2` 个 worker（可能额外创建两个 I/O 线程），`samtools sort` 使用 `sort_bam.threads - 1` 个线程。对齐结果通过管道直接交给 `samtools sort`，不写中间 SAM 文件。
 
-中间 SAM 文件被标记为 `temp()`，排序结束后会删除，但运行期间仍需足够的临时磁盘空间。使用进程池的步骤会限制 BLAS 和 OpenMP 库线程，避免嵌套并发导致实际线程数超过申请值。
+只保留排序后的 BAM 及其索引。使用进程池的步骤会限制 BLAS 和 OpenMP 库线程，避免嵌套并发导致实际线程数超过申请值。
 
 参见 [minibwa 线程说明](https://github.com/lh3/minibwa/blob/master/minibwa.1)。
 
@@ -396,7 +396,7 @@ squeue -u "$USER" -o "%.10i %.32j %.45k %.10T %.10M"
 
 ### 质量控制
 
-fastp 默认启用双端 adapter 检测，合格碱基阈值为 Q20，最短 read 长度为 50，不执行宿主去除。
+fastp 默认启用双端 adapter 检测，合格碱基阈值为 Q20，最短 read 长度为 50，不执行宿主去除。clean reads 以 gzip 压缩的 FASTQ 文件输出。
 
 设置 `qc.enabled: false` 可跳过 fastp：组装和比对直接使用 `config/samples.tsv` 中列出的原始 reads，不产生 `01_qc/` 输出，也不会准备 fastp 环境。
 
@@ -415,7 +415,7 @@ fastp 默认启用双端 adapter 检测，合格碱基阈值为 Q20，最短 rea
 
 ### 比对
 
-minibwa 对组装结果建立索引，质控后的 reads 回贴到组装序列，随后由 samtools 排序并建立索引。mapping worker 数为 `max(1, threads - 2)`，排序和索引使用 `threads - 1`。输出为 `03_mapping/<sample>/assembly.bam` 及其 `.bai` 索引，该 BAM 会被分箱、RefineM 和 CoverM 复用。
+minibwa 对组装结果建立索引，质控后的 reads 回贴到组装序列；对齐结果通过管道直接交给 `samtools sort`，随后建立索引，不写中间 SAM 文件。输出为 `03_mapping/<sample>/assembly.bam` 及其 `.bai` 索引，该 BAM 会被分箱、RefineM 和 CoverM 复用。
 
 参见 [minibwa 文档](https://github.com/lh3/minibwa)。
 
@@ -497,7 +497,7 @@ CheckM 和 CheckM2 会对 **RefineM 过滤后**的最终 MAGs 重新评估。Bin
 
 工具成功运行但没有产生 bin、或没有产生合格 MAG，都属于正常的分析结果。这类结果会按样本记录，并跳过该样本依赖 MAGs 的后续步骤，其他样本继续运行。
 
-每个样本会生成 `results/status/<sample>.tsv`，取值为：
+每个样本会生成 `results/status/<sample>.tsv`，取值为下表之一；同样的行会汇总到 `results/status/summary.tsv`。
 
 | 状态 | 含义 |
 | --- | --- |
@@ -548,7 +548,7 @@ CoverM 基于组装 BAM 以两种模式计算丰度：`coverm contig`，以及�
 
 | 路径 | 内容 |
 | --- | --- |
-| `01_qc/<sample>/` | fastp 过滤后的 reads 以及 HTML/JSON 报告（需要 `qc.enabled: true`） |
+| `01_qc/<sample>/` | fastp 过滤后的 gzip 压缩 reads 以及 HTML/JSON 报告（需要 `qc.enabled: true`） |
 | `02_assembly/<sample>/scaffolds.fasta` | metaSPAdes 或 MEGAHIT 组装结果 |
 | `03_mapping/<sample>/` | minibwa 索引以及排序后的 BAM/BAI 文件 |
 | `04_binning/<sample>/<binner>/` | 所选分箱工具的原始结果和统一格式的 `.fa` bins |
@@ -568,6 +568,7 @@ CoverM 基于组装 BAM 以两种模式计算丰度：`coverm contig`，以及�
 | `10_checkm/<sample>/quality_report.tsv` | 最终 MAGs 的 CheckM 评估结果 |
 | `11_checkm2/<sample>/quality_report.tsv` | 最终 MAGs 的 CheckM2 质量报告 |
 | `status/<sample>.tsv` | 每样本 MAG 结果：`ok`、`no_bins`、`no_qualified_mags` 或 `software_failure` |
+| `status/summary.tsv` | 所有样本的 MAG 结果汇总表 |
 
 每个样本分别进行组装、分箱和丰度计算，不执行跨样本去冗余或交叉回贴。
 

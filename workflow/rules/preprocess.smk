@@ -1,4 +1,4 @@
-QC_FILES = {"r1": "final_pure_reads_1.fastq", "r2": "final_pure_reads_2.fastq"}
+QC_FILES = {"r1": "final_pure_reads_1.fastq.gz", "r2": "final_pure_reads_2.fastq.gz"}
 
 
 def read_path(sample, mate):
@@ -37,12 +37,12 @@ rule read_qc:
         {{
             mkdir -p {output.qc:q}
             fastp --in1 {input.r1:q} --in2 {input.r2:q} \
-                --out1 {output.qc:q}/final_pure_reads_1.fastq \
-                --out2 {output.qc:q}/final_pure_reads_2.fastq \
+                --out1 {output.qc:q}/final_pure_reads_1.fastq.gz \
+                --out2 {output.qc:q}/final_pure_reads_2.fastq.gz \
                 --thread {threads} --detect_adapter_for_pe \
                 --qualified_quality_phred {params.quality} --length_required {params.length} \
                 --html {output.qc:q}/fastp.html --json {output.qc:q}/fastp.json
-            require_nonempty {output.qc:q}/final_pure_reads_1.fastq {output.qc:q}/final_pure_reads_2.fastq
+            require_nonempty {output.qc:q}/final_pure_reads_1.fastq.gz {output.qc:q}/final_pure_reads_2.fastq.gz
         }} > {log:q} 2>&1
         """
 
@@ -139,51 +139,31 @@ rule mapping:
         mbw=rules.index.output.mbw,
         reads=read_input
     output:
-        sam=temp(ROOT + "/03_mapping/{sample}/assembly.sam")
-    threads: setting("mapping", "threads")
+        bam=BAM,
+        bai=BAM + ".bai"
+    threads: setting("mapping", "threads") + setting("sort_bam", "threads")
     resources:
         slurm_partition=setting("mapping", "partition"),
-        runtime=setting("mapping", "runtime"),
+        runtime=max(setting("mapping", "runtime"), setting("sort_bam", "runtime")),
         slurm_account=config["slurm_account"]
     params:
         prefix=INDEX,
         r1=lambda wc: read_path(wc.sample, "r1"),
         r2=lambda wc: read_path(wc.sample, "r2"),
         # minibwa adds up to two I/O threads when workers > 1.
-        workers=lambda wc, threads: max(1, threads - 2)
+        workers=max(1, setting("mapping", "threads") - 2),
+        sort_threads=max(0, setting("sort_bam", "threads") - 1)
     conda: ENVS["minibwa"]
     log: "logs/mapping/{sample}.log"
     shell:
         r"""
         limit_threads 1
-        minibwa map -t {params.workers} {params.prefix:q} \
-            {params.r1:q} {params.r2:q} > {output.sam:q} 2> {log:q}
-        require_nonempty {output.sam:q}
-        """
-
-
-rule sort_bam:
-    input:
-        sam=rules.mapping.output.sam
-    output:
-        bam=BAM,
-        bai=BAM + ".bai"
-    threads: setting("sort_bam", "threads")
-    resources:
-        slurm_partition=setting("sort_bam", "partition"),
-        runtime=setting("sort_bam", "runtime"),
-        slurm_account=config["slurm_account"]
-    params:
-        extra_threads=lambda wc, threads: max(0, threads - 1)
-    conda: ENVS["minibwa"]
-    log: "logs/sort_bam/{sample}.log"
-    shell:
-        r"""
-        limit_threads 1
         {{
-            samtools sort -@ {params.extra_threads} -T {output.bam:q}.sorttmp \
-                -O BAM -o {output.bam:q} {input.sam:q}
-            samtools index -@ {params.extra_threads} {output.bam:q} {output.bai:q}
+            minibwa map -t {params.workers} {params.prefix:q} \
+                {params.r1:q} {params.r2:q} \
+                | samtools sort -@ {params.sort_threads} -T {output.bam:q}.sorttmp \
+                    -O BAM -o {output.bam:q}
+            samtools index -@ {params.sort_threads} {output.bam:q} {output.bai:q}
             samtools quickcheck -v {output.bam:q}
         }} > {log:q} 2>&1
         """

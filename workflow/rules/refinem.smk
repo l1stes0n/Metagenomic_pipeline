@@ -2,8 +2,8 @@ rule refinem_stats:
     input:
         refinement=rules.refinement.output.refinement,
         assembly=rules.assembly.output.assembly,
-        bam=rules.sort_bam.output.bam,
-        bai=rules.sort_bam.output.bai
+        bam=rules.mapping.output.bam,
+        bai=rules.mapping.output.bai
     output:
         stats=directory(REFINEM + "/stats")
     threads: setting("refinem_stats", "threads")

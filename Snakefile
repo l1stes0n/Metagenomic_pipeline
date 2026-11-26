@@ -82,6 +82,7 @@ REFINEM = ROOT + "/05_refinem/{sample}"
 MAGS = ROOT + "/06_mags/{sample}"
 MAGS_SOURCE = ROOT + "/06_drep/{sample}/mags" if DREP_SAMPLE else MAGS
 STATUS = ROOT + "/status/{sample}.tsv"
+STATUS_SUMMARY = ROOT + "/status/summary.tsv"
 
 MAGS_BINS_SUBDIR = "bins"
 if not REFINEMENT_ENABLED:
@@ -126,6 +127,7 @@ def collect_targets(wildcards):
             targets += expand(ROOT + "/" + folder + "/{sample}", sample=samples)
     if DREP_CROSS and samples:
         targets.append(ROOT + "/12_drep/mags")
+    targets.append(STATUS_SUMMARY)
     return targets
 
 
@@ -173,6 +175,12 @@ onerror:
         else:
             status_file.write_text("sample\toutcome\tdetail\n"
                                    f"{sample}\tsoftware_failure\tworkflow failed before this sample completed\n")
+    summary = Path(ROOT) / "status" / "summary.tsv"
+    summary.parent.mkdir(parents=True, exist_ok=True)
+    with summary.open("w") as handle:
+        handle.write("sample\toutcome\tdetail\n")
+        for row in sample_status_rows():
+            handle.write("\t".join(row) + "\n")
     print_sample_status()
 
 
@@ -228,6 +236,29 @@ rule sample_status:
             else
                 write_sample_status {output.status:q} {wildcards.sample} no_bins "no bins from binner"
             fi
+        }} > {log:q} 2>&1
+        """
+
+
+rule status_summary:
+    input:
+        expand(STATUS, sample=SAMPLES)
+    output:
+        STATUS_SUMMARY
+    threads: 1
+    resources:
+        slurm_partition=setting("prepare_mags", "partition"),
+        runtime=setting("prepare_mags", "runtime"),
+        slurm_account=config["slurm_account"]
+    log: "logs/status_summary.log"
+    shell:
+        r"""
+        limit_threads 1
+        {{
+            printf 'sample\toutcome\tdetail\n' > {output:q}
+            for status in {input:q}; do
+                tail -n +2 "$status" >> {output:q}
+            done
         }} > {log:q} 2>&1
         """
 

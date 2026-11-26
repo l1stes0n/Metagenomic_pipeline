@@ -314,9 +314,9 @@ The plugin does not sanitize inherited `SBATCH_*` or `SLURM_*` variables; start 
 
 `assembly.memory_gb` sets only the metaSPAdes application memory limit (`metaspades.py -m`), and `assembly.megahit_memory_gb` only the MEGAHIT one (`megahit -m`); neither is a Slurm memory request. Size them to the memory available on assembly nodes.
 
-minibwa may create two additional I/O threads. The mapping worker count is therefore calculated as `max(1, threads - 2)`. BAM sorting and indexing run separately, and `samtools -@` receives `threads - 1`.
+The mapping job requests the sum of the `mapping` and `sort_bam` thread budgets: minibwa receives `mapping.threads - 2` workers (it may create two additional I/O threads), and `samtools sort` receives `sort_bam.threads - 1` threads. The alignments are piped directly into `samtools sort`, so no intermediate SAM file is written.
 
-Intermediate SAM files are marked with `temp()` and removed after sorting, but sufficient temporary disk space is required while mapping is running. Steps that use process pools restrict BLAS and OpenMP library threads to prevent nested concurrency from multiplying the requested CPU count.
+Only the sorted BAM and its index are kept. Steps that use process pools restrict BLAS and OpenMP library threads to prevent nested concurrency from multiplying the requested CPU count.
 
 See the [minibwa threading documentation](https://github.com/lh3/minibwa/blob/master/minibwa.1).
 
@@ -396,7 +396,7 @@ Disabled branches add no jobs to the DAG and are excluded from `prepare_environm
 
 ### Quality Control
 
-fastp enables paired-end adapter detection by default, requires a qualified-base threshold of Q20, and retains reads with a minimum length of 50 bases. Host removal is not performed.
+fastp enables paired-end adapter detection by default, requires a qualified-base threshold of Q20, and retains reads with a minimum length of 50 bases. Host removal is not performed. Clean reads are written as gzip-compressed FASTQ files.
 
 Set `qc.enabled: false` to skip fastp: assembly and mapping consume the raw reads listed in `config/samples.tsv`, no `01_qc/` output is produced, and the fastp environment is not prepared.
 
@@ -415,7 +415,7 @@ See the [SPAdes](https://github.com/ablab/spades) and [MEGAHIT](https://github.c
 
 ### Mapping
 
-minibwa indexes the assembly, and the quality-controlled reads are mapped back to it; samtools then sorts and indexes the alignments. The mapping worker count is `max(1, threads - 2)`, and sorting and indexing use `threads - 1`. The output is `03_mapping/<sample>/assembly.bam` with its `.bai` index. The same BAM is reused by binning, RefineM, and CoverM.
+minibwa indexes the assembly, and the quality-controlled reads are mapped back to it. The alignments are piped directly into `samtools sort` and then indexed, so no intermediate SAM file is written. The output is `03_mapping/<sample>/assembly.bam` with its `.bai` index. The same BAM is reused by binning, RefineM, and CoverM.
 
 See the [minibwa documentation](https://github.com/lh3/minibwa).
 
@@ -497,7 +497,7 @@ Disabling the independent CheckM2 branch does not remove Binette's dependency on
 
 A successful tool run can legitimately produce no bins or no qualified MAGs. These outcomes are recorded per sample and their MAG-dependent steps are skipped, while other samples continue.
 
-Each sample receives `results/status/<sample>.tsv` with one of:
+Each sample receives `results/status/<sample>.tsv` with one of the outcomes below; the same rows are aggregated in `results/status/summary.tsv`.
 
 | Outcome | Meaning |
 | --- | --- |
@@ -548,7 +548,7 @@ See the [CoverM documentation](https://github.com/wwood/CoverM).
 
 | Path | Contents |
 | --- | --- |
-| `01_qc/<sample>/` | fastp-filtered reads and HTML/JSON reports (requires `qc.enabled: true`) |
+| `01_qc/<sample>/` | fastp-filtered gzip-compressed reads and HTML/JSON reports (requires `qc.enabled: true`) |
 | `02_assembly/<sample>/scaffolds.fasta` | metaSPAdes or MEGAHIT assembly |
 | `03_mapping/<sample>/` | minibwa index and sorted BAM/BAI files |
 | `04_binning/<sample>/<binner>/` | Raw outputs from the selected binners and normalized `.fa` bins |
@@ -568,6 +568,7 @@ See the [CoverM documentation](https://github.com/wwood/CoverM).
 | `10_checkm/<sample>/quality_report.tsv` | CheckM assessment of final MAGs |
 | `11_checkm2/<sample>/quality_report.tsv` | CheckM2 quality report for final MAGs |
 | `status/<sample>.tsv` | Per-sample MAG outcome: `ok`, `no_bins`, `no_qualified_mags`, or `software_failure` |
+| `status/summary.tsv` | Aggregate MAG outcome table for all samples |
 
 Each sample is assembled, binned, and quantified independently. CoverM uses the same assembly BAM as the binning stage. FASTA normalization preserves contig identifiers so that they remain consistent with BAM references.
 

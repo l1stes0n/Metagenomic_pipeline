@@ -2,8 +2,8 @@ if "comebin" in BINNERS:
     rule comebin:
         input:
             assembly=rules.assembly.output.assembly,
-            bam=rules.sort_bam.output.bam,
-            bai=rules.sort_bam.output.bai,
+            bam=rules.mapping.output.bam,
+            bai=rules.mapping.output.bai,
             database=database_ready("checkm")
         output:
             bins=directory(BINNING + "/comebin")
@@ -41,8 +41,8 @@ if "semibin2" in BINNERS:
     rule semibin2:
         input:
             assembly=rules.assembly.output.assembly,
-            bam=rules.sort_bam.output.bam,
-            bai=rules.sort_bam.output.bai
+            bam=rules.mapping.output.bam,
+            bai=rules.mapping.output.bai
         output:
             bins=directory(BINNING + "/semibin2")
         threads: setting("semibin2", "threads")
@@ -73,8 +73,8 @@ if "metacat" in BINNERS:
     rule metacat:
         input:
             assembly=rules.assembly.output.assembly,
-            bam=rules.sort_bam.output.bam,
-            bai=rules.sort_bam.output.bai
+            bam=rules.mapping.output.bam,
+            bai=rules.mapping.output.bai
         output:
             bins=directory(BINNING + "/metacat")
         threads: setting("metacat", "threads")
@@ -109,8 +109,8 @@ if "metacat" in BINNERS:
 if "metabat2" in BINNERS or "maxbin2" in BINNERS:
     rule binning_depth:
         input:
-            bam=rules.sort_bam.output.bam,
-            bai=rules.sort_bam.output.bai
+            bam=rules.mapping.output.bam,
+            bai=rules.mapping.output.bai
         output:
             depth=BINNING + "/depth/depth.txt",
             abundance=BINNING + "/depth/abundance.tsv"

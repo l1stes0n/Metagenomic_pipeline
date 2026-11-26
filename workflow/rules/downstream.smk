@@ -63,8 +63,8 @@ rule genes:
 
 rule coverm_contig:
     input:
-        bam=rules.sort_bam.output.bam,
-        bai=rules.sort_bam.output.bai
+        bam=rules.mapping.output.bam,
+        bai=rules.mapping.output.bai
     output:
         table=ROOT + "/09_abundance/{sample}/contig.tsv"
     threads: setting("coverm_contig", "threads")
@@ -85,8 +85,8 @@ rule coverm_contig:
 
 rule coverm_genome:
     input:
-        bam=rules.sort_bam.output.bam,
-        bai=rules.sort_bam.output.bai,
+        bam=rules.mapping.output.bam,
+        bai=rules.mapping.output.bai,
         mags=MAGS_SOURCE
     output:
         table=ROOT + "/09_abundance/{sample}/genome.tsv"
