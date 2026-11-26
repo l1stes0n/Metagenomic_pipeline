@@ -68,11 +68,6 @@
                                 │
                                 ▼
                          results/ + logs/
-
-Reference databases (prepared once, shared by all samples)
-  ├── GTDB-Tk R232 ────────► GTDB-Tk taxonomy
-  ├── CheckM 2015_01_16 ───► COMEBin and CheckM
-  └── CheckM2 v3 ──────────► Binette and CheckM2
 ```
 
 质控、Bin 精炼和丰度计算为可选分支，参见[可选分支](#可选分支)。
@@ -229,7 +224,7 @@ sampleB	/data/sampleB_R1.fastq.gz	/data/sampleB_R2.fastq.gz
 
 | 数据库 | 固定版本 | 使用方 |
 | --- | --- | --- |
-| GTDB-Tk | R232 | GTDB-Tk 2.7.2 分类注释 |
+| GTDB-Tk | R226 | GTDB-Tk 2.6.1 分类注释 |
 | CheckM | 2015_01_16 | COMEBin 最终筛选和独立 CheckM1 质量评估 |
 | CheckM2 | Zenodo 14897628，Version 3 | Binette 精炼和独立 CheckM2 质量评估 |
 | Bakta | Zenodo 14916843，DB v6.0（light/full） | Bakta 注释分支 |
@@ -261,8 +256,8 @@ GTDB 数据量较大，请为压缩包、临时解压目录和最终数据库预
 databases:
   gtdbtk:
     mode: existing
-    path: /shared/db/gtdbtk/r232
-    version: r232
+    path: /shared/db/gtdbtk/r226
+    version: r226
   checkm:
     mode: existing
     path: /shared/db/checkm/2015_01_16
@@ -283,7 +278,7 @@ databases:
 - GTDB-Tk 根目录必须直接包含 `metadata/`、`markers/` 和其他必需目录，不能指向其上一级目录。
 - Bakta 根目录必须是安装好的数据库目录，包含 `version.json`、`bakta.db`，且 `amrfinderplus-db/` 已初始化。
 
-已有数据库模式会检查必需路径和文件。R232 以外的 GTDB 版本需要使用兼容的 GTDB-Tk 环境。更换数据库版本时，应使用新的版本目录。
+已有数据库模式会检查必需路径和文件。R226 以外的 GTDB 版本需要使用兼容的 GTDB-Tk 环境。更换数据库版本时，应使用新的版本目录。
 
 只有实际使用某个数据库的分支才会读取其配置，未使用的数据库条目可以完全省略。Bakta 的 `type` 和 `url` 仅在自动下载时需要；使用已有 Bakta 数据库时只需 `mode: existing`、`path` 和 `version`。
 
@@ -498,7 +493,7 @@ CheckM 和 CheckM2 会对 **RefineM 过滤后**的最终 MAGs 重新评估。Bin
 
 ### 分类注释
 
-GTDB-Tk 使用 `classify_wf --skip_ani_screen` 基于固定的 GTDB R232 版本对最终 MAGs 进行分类注释，pplacer 线程数由 `gtdbtk.pplacer_threads` 限制。结果输出到 `07_taxonomy/<sample>/`。
+GTDB-Tk 使用 `classify_wf --skip_ani_screen` 基于固定的 GTDB R226 版本对最终 MAGs 进行分类注释，pplacer 线程数由 `gtdbtk.pplacer_threads` 限制。结果输出到 `07_taxonomy/<sample>/`。
 
 参见 [GTDB-Tk 文档](https://ecogenomics.github.io/GTDBTk/)。
 

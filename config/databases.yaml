@@ -4,9 +4,9 @@
 databases:
   gtdbtk:
     mode: download
-    path: data/databases/gtdbtk/r232
-    version: r232
-    url: https://data.ace.uq.edu.au/public/gtdb/data/releases/release232/232.0/auxillary_files/gtdbtk_package/full_package/gtdbtk_r232_data.tar.gz
+    path: data/databases/gtdbtk/r226
+    version: r226
+    url: https://data.ace.uq.edu.au/public/gtdb/data/releases/release226/226.0/auxillary_files/gtdbtk_package/full_package/gtdbtk_r226_data.tar.gz
 
   checkm:
     mode: download

@@ -68,11 +68,6 @@ The workflow integrates fastp, metaSPAdes, MEGAHIT, minibwa, samtools, COMEBin, 
                                 │
                                 ▼
                          results/ + logs/
-
-Reference databases (prepared once, shared by all samples)
-  ├── GTDB-Tk R232 ────────► GTDB-Tk taxonomy
-  ├── CheckM 2015_01_16 ───► COMEBin and CheckM
-  └── CheckM2 v3 ──────────► Binette and CheckM2
 ```
 
 Read QC, bin refinement, and abundance are optional branches; see [Optional Branches](#optional-branches).
@@ -229,7 +224,7 @@ The `prepare_database` rule downloads and installs the databases with resumable 
 
 | Database | Pinned release | Used by |
 | --- | --- | --- |
-| GTDB-Tk | R232 | GTDB-Tk 2.7.2 taxonomy assignment |
+| GTDB-Tk | R226 | GTDB-Tk 2.6.1 taxonomy assignment |
 | CheckM | 2015_01_16 | COMEBin final filtering and independent CheckM1 quality assessment |
 | CheckM2 | Zenodo 14897628, Version 3 | Binette refinement and independent CheckM2 quality assessment |
 | Bakta | Zenodo 14916843, DB v6.0 (light/full) | Bakta annotation branch |
@@ -261,8 +256,8 @@ Existing read-only databases can be configured as follows:
 databases:
   gtdbtk:
     mode: existing
-    path: /shared/db/gtdbtk/r232
-    version: r232
+    path: /shared/db/gtdbtk/r226
+    version: r226
   checkm:
     mode: existing
     path: /shared/db/checkm/2015_01_16
@@ -283,7 +278,7 @@ Each `path` must point to the actual database root:
 - The GTDB-Tk root must directly contain `metadata/`, `markers/`, and the other required directories. Do not point to their parent directory.
 - The Bakta root must be the installed database directory containing `version.json`, `bakta.db`, and a populated `amrfinderplus-db/`.
 
-Existing-database mode validates the required paths and files. GTDB releases other than R232 require a compatible GTDB-Tk environment. Use a new version-specific directory when changing database releases.
+Existing-database mode validates the required paths and files. GTDB releases other than R226 require a compatible GTDB-Tk environment. Use a new version-specific directory when changing database releases.
 
 Database entries are only read by the branches that use them, so databases that are not used can be omitted entirely. Bakta's `type` and `url` are only needed for downloads; an existing Bakta database needs `mode: existing`, `path`, and `version` only, and is validated locally by `snakemake prepare_databases` (no cluster job).
 
@@ -498,7 +493,7 @@ Disabling the independent CheckM2 branch does not remove Binette's dependency on
 
 ### Taxonomy
 
-GTDB-Tk classifies the final MAGs against the pinned GTDB R232 release with `classify_wf --skip_ani_screen`. pplacer threads are capped by `gtdbtk.pplacer_threads`. Results are written to `07_taxonomy/<sample>/`.
+GTDB-Tk classifies the final MAGs against the pinned GTDB R226 release with `classify_wf --skip_ani_screen`. pplacer threads are capped by `gtdbtk.pplacer_threads`. Results are written to `07_taxonomy/<sample>/`.
 
 See the [GTDB-Tk documentation](https://ecogenomics.github.io/GTDBTk/).
 
