@@ -69,8 +69,16 @@ def quality_name(value):
     return name
 
 
-def filter_bins(quality_report, source, destination, extension, min_completeness, max_contamination, report=None):
-    """Copy bins that pass CheckM2 completeness/contamination thresholds."""
+FILTER_COLUMNS = {
+    "checkm2": ("Name", "Completeness", "Contamination"),
+    "binette": ("name", "completeness", "contamination"),
+}
+
+
+def filter_bins(quality_report, source, destination, extension, min_completeness, max_contamination,
+                report=None, report_format="checkm2"):
+    """Copy bins that pass completeness/contamination thresholds."""
+    name_column, completeness_column, contamination_column = FILTER_COLUMNS[report_format]
     source, destination = Path(source), Path(destination)
     bins = {}
     for path in sorted(source.iterdir()):
@@ -88,19 +96,22 @@ def filter_bins(quality_report, source, destination, extension, min_completeness
         rows = list(csv.DictReader(handle, delimiter="\t"))
     if not rows:
         raise ValueError(f"Empty quality report: {quality_report}")
-    if not {"Name", "Completeness", "Contamination"}.issubset(rows[0]):
-        raise ValueError(f"Quality report requires Name, Completeness and Contamination columns: {quality_report}")
+    if not {name_column, completeness_column, contamination_column}.issubset(rows[0]):
+        raise ValueError(
+            f"Quality report requires {name_column}, {completeness_column} and "
+            f"{contamination_column} columns: {quality_report}"
+        )
     records = []
     seen = set()
     retained = 0
     for row in rows:
-        name = quality_name(row["Name"])
+        name = quality_name(row[name_column])
         path = bins.get(name)
         if path is None:
-            raise ValueError(f"Quality report entry is missing from {source}: {row['Name']}")
+            raise ValueError(f"Quality report entry is missing from {source}: {row[name_column]}")
         seen.add(name)
-        completeness = float(row["Completeness"])
-        contamination = float(row["Contamination"])
+        completeness = float(row[completeness_column])
+        contamination = float(row[contamination_column])
         passed = completeness >= min_completeness and contamination <= max_contamination
         records.append((name, completeness, contamination, "retained" if passed else "removed"))
         if not passed:
@@ -166,6 +177,7 @@ def main():
     quality.add_argument("--extension", choices=("fa", "fna"), required=True)
     quality.add_argument("--min-completeness", type=float, required=True)
     quality.add_argument("--max-contamination", type=float, required=True)
+    quality.add_argument("--report-format", choices=("checkm2", "binette"), default="checkm2")
     quality.add_argument("--report", help="Write a bin quality TSV")
     subset = commands.add_parser("subset-quality", help="Keep CheckM2 rows for genomes present in a directory")
     subset.add_argument("quality_report")
@@ -176,7 +188,7 @@ def main():
         normalize_bins(args.source, args.destination, args.extension, args.skip_empty, args.report)
     elif args.command == "filter-quality":
         filter_bins(args.quality_report, args.source, args.destination, args.extension,
-                    args.min_completeness, args.max_contamination, args.report)
+                    args.min_completeness, args.max_contamination, args.report, args.report_format)
     else:
         subset_quality(args.quality_report, args.genomes, args.output)
 

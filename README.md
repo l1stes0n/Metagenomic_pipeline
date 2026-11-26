@@ -460,7 +460,7 @@ It uses the assembly FASTA, Binette bins, and the original assembly BAM. Default
 
 RefineM requires `refinement.enabled: true`. Configure these values under `refinem`, or set `enabled: false` to disable filtering. Empty bins are removed and recorded in `bin_retention.tsv`; the rule fails if no bins remain.
 
-Because RefineM removes contigs, it can lower a bin's completeness. The filtered bins are therefore re-assessed with CheckM2 before the final MAGs are exported: bins below `mags.completeness` (default 50) or above `mags.contamination` (default 10) are removed and listed in `bin_quality.tsv`.
+Because RefineM removes contigs, it can lower a bin's completeness. The filtered bins are therefore re-assessed with CheckM2 before the final MAGs are exported: bins below `mags.completeness` (default 50) or above `mags.contamination` (default 10) are removed and listed in `bin_quality.tsv`. When RefineM is disabled, Binette's final bins are filtered by the same `mags` thresholds using Binette's quality report.
 
 See the [official RefineM contamination-identification workflow](https://github.com/donovan-h-parks/RefineM#identifying-potential-contamination).
 
@@ -537,6 +537,7 @@ See the [CoverM documentation](https://github.com/wwood/CoverM).
 | `04_binning/<sample>/<binner>/` | Raw outputs from the selected binners and normalized `.fa` bins |
 | `04_binning/depth/` | Shared per-contig depth and MaxBin2 abundance files (when a coverage-based binner is selected) |
 | `05_refinement/<sample>/` | Binette `final_bins/` and pre-filtering quality table (requires `refinement.enabled: true`) |
+| `05_refinement_mags/<sample>/` | Bins passing the `mags` thresholds, filtered with Binette's quality table (requires `refinement.enabled: true` and `refinem.enabled: false`) |
 | `05_refinem/<sample>/` | Scaffold statistics, outlier tables, filtered bins, and retention records (requires `refinement.enabled: true` and `refinem.enabled: true`) |
 | `05_refinem/<sample>/qc/` | CheckM2 quality report, `bin_quality.tsv`, and bins passing the final `mags` quality filter |
 | `06_mags/<sample>/*.fna` | Normalized per-sample MAGs; pre-dereplication input when `drep.sample` is enabled |

@@ -238,6 +238,34 @@ rule refinement:
         """
 
 
+rule filter_final_mags:
+    input:
+        refinement=rules.refinement.output.refinement
+    output:
+        filtered=directory(REFINEMENT_MAGS)
+    threads: 1
+    resources:
+        slurm_partition=setting("prepare_mags", "partition"),
+        runtime=setting("prepare_mags", "runtime"),
+        slurm_account=config["slurm_account"]
+    params:
+        completeness=MAGS_COMPLETENESS,
+        contamination=MAGS_CONTAMINATION
+    log: "logs/filter_final_mags/{sample}.log"
+    shell:
+        r"""
+        limit_threads 1
+        {{
+            mkdir -p {output.filtered:q}/bins
+            {PYTHON:q} {BIN_UTILS:q} filter-quality {input.refinement:q}/final_bins_quality_reports.tsv \
+                {input.refinement:q}/final_bins {output.filtered:q}/bins --extension fa \
+                --report-format binette \
+                --min-completeness {params.completeness} --max-contamination {params.contamination} \
+                --report {output.filtered:q}/bin_quality.tsv
+        }} > {log:q} 2>&1
+        """
+
+
 rule prepare_mags:
     input:
         bins=MAGS_BINS

@@ -460,7 +460,7 @@ scaffold_stats -> outliers -> filter_bins
 
 RefineM 需要 `refinement.enabled: true`。可在 `refinem` 中修改这些参数，或设置 `enabled: false` 关闭过滤。空 bin 会从最终结果中删除并记录在 `bin_retention.tsv` 中；如果没有任何 bin 保留，规则将失败。
 
-由于 RefineM 会移除 contig，可能降低 bin 的完整度，因此过滤后的 bins 会先用 CheckM2 重新评估，再导出为最终 MAGs：低于 `mags.completeness`（默认 50）或高于 `mags.contamination`（默认 10）的 bin 会被移除并记录在 `bin_quality.tsv` 中。
+由于 RefineM 会移除 contig，可能降低 bin 的完整度，因此过滤后的 bins 会先用 CheckM2 重新评估，再导出为最终 MAGs：低于 `mags.completeness`（默认 50）或高于 `mags.contamination`（默认 10）的 bin 会被移除并记录在 `bin_quality.tsv` 中。未启用 RefineM 时，Binette 的最终 bins 会使用其质量报告按同样的 `mags` 阈值过滤。
 
 参见 [RefineM 官方污染识别流程](https://github.com/donovan-h-parks/RefineM#identifying-potential-contamination)。
 
@@ -537,6 +537,7 @@ CoverM 基于组装 BAM 以两种模式计算丰度：`coverm contig`，以及�
 | `04_binning/<sample>/<binner>/` | 所选分箱工具的原始结果和统一格式的 `.fa` bins |
 | `04_binning/depth/` | 共享的 per-contig 深度文件与 MaxBin2 丰度文件（选中基于深度的分箱工具时） |
 | `05_refinement/<sample>/` | Binette `final_bins/` 和过滤前质量表（需要 `refinement.enabled: true`） |
+| `05_refinement_mags/<sample>/` | 使用 Binette 质量表按 `mags` 阈值过滤后的 bins（需要 `refinement.enabled: true` 且 `refinem.enabled: false`） |
 | `05_refinem/<sample>/` | scaffold 统计、离群表、过滤后的 bins 和保留记录（需要 `refinement.enabled: true` 和 `refinem.enabled: true`） |
 | `05_refinem/<sample>/qc/` | CheckM2 质量报告、`bin_quality.tsv`，以及通过最终 `mags` 质量过滤的 bins |
 | `06_mags/<sample>/*.fna` | 归一化后的每样本 MAGs；启用 `drep.sample` 时为去冗余前的输入 |

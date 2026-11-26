@@ -23,6 +23,8 @@ ASSEMBLY_TOOL = config["assembly"].get("tool", "spades")
 DREP_SAMPLE = config.get("drep", {}).get("sample", False)
 DREP_CROSS = config.get("drep", {}).get("cross_sample", False)
 DREP_ENABLED = DREP_SAMPLE or DREP_CROSS
+MAGS_COMPLETENESS = config.get("mags", {}).get("completeness", 50)
+MAGS_CONTAMINATION = config.get("mags", {}).get("contamination", 10)
 QC_ENABLED = config["qc"]["enabled"]
 REFINEMENT_ENABLED = config["refinement"]["enabled"]
 REFINEM_ENABLED = config["refinem"]["enabled"] and REFINEMENT_ENABLED
@@ -74,6 +76,7 @@ INDEX = ROOT + "/03_mapping/{sample}/reference"
 BAM = ROOT + "/03_mapping/{sample}/assembly.bam"
 BINNING = ROOT + "/04_binning/{sample}"
 REFINEMENT = ROOT + "/05_refinement/{sample}"
+REFINEMENT_MAGS = ROOT + "/05_refinement_mags/{sample}"
 REFINEM = ROOT + "/05_refinem/{sample}"
 MAGS = ROOT + "/06_mags/{sample}"
 MAGS_SOURCE = ROOT + "/06_drep/{sample}/mags" if DREP_SAMPLE else MAGS
@@ -83,8 +86,8 @@ if REFINEM_ENABLED:
     MAGS_BINS = REFINEM + "/qc"
     MAGS_BINS_SUBDIR = "bins"
 elif REFINEMENT_ENABLED:
-    MAGS_BINS = REFINEMENT
-    MAGS_BINS_SUBDIR = "final_bins"
+    MAGS_BINS = REFINEMENT_MAGS
+    MAGS_BINS_SUBDIR = "bins"
 else:
     # Validation requires a single binner when refinement is disabled.
     MAGS_BINS = BINNING + "/" + BINNERS[0]
