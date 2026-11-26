@@ -13,11 +13,17 @@ def bin_name(path):
     return path.name.removesuffix(".gz").rsplit(".", 1)[0]
 
 
-def normalize_bins(source, destination, extension, skip_empty=False, report=None):
+def normalize_bins(source, destination, extension, skip_empty=False, report=None, allow_empty=False):
     source, destination = Path(source), Path(destination)
     files = sorted(p for p in source.iterdir() if p.is_file() and p.name.endswith(FASTA_SUFFIXES))
     if not files:
-        raise ValueError(f"No bin FASTA files in {source}")
+        if not allow_empty:
+            raise ValueError(f"No bin FASTA files in {source}")
+        destination.mkdir(parents=True, exist_ok=True)
+        if report:
+            with Path(report).open("w", newline="") as handle:
+                csv.writer(handle, delimiter="\t").writerow(["bin", "status", "contigs", "bases"])
+        return
     destination.mkdir(parents=True, exist_ok=True)
     if any(destination.iterdir()):
         raise ValueError(f"Refusing to mix bins with existing files in {destination}")
@@ -57,7 +63,7 @@ def normalize_bins(source, destination, extension, skip_empty=False, report=None
             writer = csv.writer(handle, delimiter="\t")
             writer.writerow(["bin", "status", "contigs", "bases"])
             writer.writerows(records)
-    if not any(row[1] == "retained" for row in records):
+    if not any(row[1] == "retained" for row in records) and not allow_empty:
         raise ValueError(f"No nonempty bins remain in {source}")
 
 
@@ -76,7 +82,7 @@ FILTER_COLUMNS = {
 
 
 def filter_bins(quality_report, source, destination, extension, min_completeness, max_contamination,
-                report=None, report_format="checkm2"):
+                report=None, report_format="checkm2", allow_empty=False):
     """Copy bins that pass completeness/contamination thresholds."""
     name_column, completeness_column, contamination_column = FILTER_COLUMNS[report_format]
     source, destination = Path(source), Path(destination)
@@ -129,7 +135,7 @@ def filter_bins(quality_report, source, destination, extension, min_completeness
             writer = csv.writer(handle, delimiter="\t")
             writer.writerow(["bin", "completeness", "contamination", "status"])
             writer.writerows(records)
-    if not retained:
+    if not retained and not allow_empty:
         raise ValueError(
             "No bins pass the final MAG quality thresholds "
             f"(completeness >= {min_completeness}, contamination <= {max_contamination})"
@@ -169,6 +175,7 @@ def main():
     bins.add_argument("destination")
     bins.add_argument("--extension", choices=("fa", "fna"), required=True)
     bins.add_argument("--skip-empty", action="store_true", help="Record and omit bins emptied by RefineM")
+    bins.add_argument("--allow-empty", action="store_true", help="Write an empty result instead of failing")
     bins.add_argument("--report", help="Write a bin retention TSV")
     quality = commands.add_parser("filter-quality", help="Keep bins passing CheckM2 quality thresholds")
     quality.add_argument("quality_report")
@@ -178,6 +185,7 @@ def main():
     quality.add_argument("--min-completeness", type=float, required=True)
     quality.add_argument("--max-contamination", type=float, required=True)
     quality.add_argument("--report-format", choices=("checkm2", "binette"), default="checkm2")
+    quality.add_argument("--allow-empty", action="store_true", help="Write an empty result instead of failing")
     quality.add_argument("--report", help="Write a bin quality TSV")
     subset = commands.add_parser("subset-quality", help="Keep CheckM2 rows for genomes present in a directory")
     subset.add_argument("quality_report")
@@ -185,10 +193,11 @@ def main():
     subset.add_argument("output")
     args = parser.parse_args()
     if args.command == "normalize":
-        normalize_bins(args.source, args.destination, args.extension, args.skip_empty, args.report)
+        normalize_bins(args.source, args.destination, args.extension, args.skip_empty, args.report, args.allow_empty)
     elif args.command == "filter-quality":
         filter_bins(args.quality_report, args.source, args.destination, args.extension,
-                    args.min_completeness, args.max_contamination, args.report, args.report_format)
+                    args.min_completeness, args.max_contamination, args.report, args.report_format,
+                    args.allow_empty)
     else:
         subset_quality(args.quality_report, args.genomes, args.output)
 

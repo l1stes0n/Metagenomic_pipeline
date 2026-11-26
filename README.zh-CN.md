@@ -332,6 +332,8 @@ snakemake \
 
 `--jobs` 限制同时在途的作业数，每条规则的 CPU 请求由其 `threads` 决定。长期运行建议在 `tmux` 中启动 Snakemake。中断后重新执行相同命令即可续跑，profile 已启用 `rerun-incomplete`。Profile 同时启用了 `keep-going`：作业失败只会终止依赖它的样本分支，其他样本继续运行；运行结束后会列出失败作业并以非零状态退出。失败作业会重试两次；`slurm-requeue` 让 Slurm 在集群允许时自动重新排队。
 
+MAG 是否存在由 checkpoint 决定，因此 `--dry-run` 只会列出到 MAG 质量过滤为止的工作流；有 MAGs 的样本的下游作业会在该步骤运行后再加入 DAG。
+
 运行结束或失败后，可用以下命令生成自包含的 HTML 汇总报告（运行统计、来源信息与已有结果）：
 
 ```bash
@@ -491,6 +493,21 @@ CheckM 和 CheckM2 会对 **RefineM 过滤后**的最终 MAGs 重新评估。Bin
 
 关闭独立 CheckM2 分支不会移除 Binette 对 CheckM2 数据库的依赖。关闭独立 CheckM 分支也不会移除 COMEBin 对 CheckM1 数据库的依赖。RefineM 后的质量过滤同样使用 CheckM2，因此只要启用了 RefineM 过滤，就仍然需要 CheckM2 数据库。
 
+### 样本状态与空结果
+
+工具成功运行但没有产生 bin、或没有产生合格 MAG，都属于正常的分析结果。这类结果会按样本记录，并跳过该样本依赖 MAGs 的后续步骤，其他样本继续运行。
+
+每个样本会生成 `results/status/<sample>.tsv`，取值为：
+
+| 状态 | 含义 |
+| --- | --- |
+| `ok` | 至少有一个 MAG 通过质量过滤 |
+| `no_bins` | 没有产生 bin，或没有 bin 通过 RefineM 过滤 |
+| `no_qualified_mags` | 产生了 bin，但没有 bin 通过 `mags` 阈值 |
+| `software_failure` | 工具或规则运行失败；运行以非零状态退出 |
+
+运行结束时会在终端打印同样的状态表。未启用 RefineM 时，`mags` 阈值会应用到 Binette 的最终 bins；未启用 refinement 时直接使用唯一分箱工具的输出。如果运行失败，已完成的样本保留各自状态，其余样本记为 `software_failure`。没有 MAGs 的样本会跳过依赖 MAGs 的分支；样本间 dRep 只使用有 MAGs 的样本，contig 丰度仍对所有样本运行。
+
 ### 分类注释
 
 GTDB-Tk 使用 `classify_wf --skip_ani_screen` 基于固定的 GTDB R226 版本对最终 MAGs 进行分类注释，pplacer 线程数由 `gtdbtk.pplacer_threads` 限制。结果输出到 `07_taxonomy/<sample>/`。
@@ -538,9 +555,10 @@ CoverM 基于组装 BAM 以两种模式计算丰度：`coverm contig`，以及�
 | `04_binning/depth/` | 共享的 per-contig 深度文件与 MaxBin2 丰度文件（选中基于深度的分箱工具时） |
 | `05_refinement/<sample>/` | Binette `final_bins/` 和过滤前质量表（需要 `refinement.enabled: true`） |
 | `05_refinement_mags/<sample>/` | 使用 Binette 质量表按 `mags` 阈值过滤后的 bins（需要 `refinement.enabled: true` 且 `refinem.enabled: false`） |
+| `05_mags_ready/<sample>/` | 单一分箱工具输出、准备导出为 MAGs 的 bins（需要 `refinement.enabled: false`） |
 | `05_refinem/<sample>/` | scaffold 统计、离群表、过滤后的 bins 和保留记录（需要 `refinement.enabled: true` 和 `refinem.enabled: true`） |
 | `05_refinem/<sample>/qc/` | CheckM2 质量报告、`bin_quality.tsv`，以及通过最终 `mags` 质量过滤的 bins |
-| `06_mags/<sample>/*.fna` | 归一化后的每样本 MAGs；启用 `drep.sample` 时为去冗余前的输入 |
+| `06_mags/<sample>/*.fna` | 归一化后的每样本 MAGs；启用 `drep.sample` 时为去冗余前的输入（样本没有合格 MAG 时不生成） |
 | `06_drep/<sample>/` | 样本内 dRep 的 MAGs、CheckM2 报告与 dRep 输出（启用时） |
 | `12_drep/` | 跨样本 MAG 汇总、CheckM2 报告与 dRep 输出（启用时） |
 | `07_taxonomy/<sample>/` | GTDB-Tk 分类结果 |
@@ -549,12 +567,13 @@ CoverM 基于组装 BAM 以两种模式计算丰度：`coverm contig`，以及�
 | `09_abundance/<sample>/{contig,genome}.tsv` | CoverM 丰度表（由 `abundance.contig` 和 `abundance.genome` 控制） |
 | `10_checkm/<sample>/quality_report.tsv` | 最终 MAGs 的 CheckM 评估结果 |
 | `11_checkm2/<sample>/quality_report.tsv` | 最终 MAGs 的 CheckM2 质量报告 |
+| `status/<sample>.tsv` | 每样本 MAG 结果：`ok`、`no_bins`、`no_qualified_mags` 或 `software_failure` |
 
 每个样本分别进行组装、分箱和丰度计算，不执行跨样本去冗余或交叉回贴。
 
 CoverM 使用与分箱阶段相同的组装 BAM。FASTA 标准化会保留 contig ID，以确保其与 BAM reference 一致。
 
-COMEBin 使用独立的 FASTA 副本，避免 marker 文件修改共享组装目录。如果任一分箱工具没有产生 bins，对应规则将失败，不会让空目录进入下游分析。
+COMEBin 使用独立的 FASTA 副本，避免 marker 文件修改共享组装目录。分箱或精炼输出为空时会作为该样本正常的 `no_bins` 结果处理；工具崩溃仍然会使运行失败。
 
 Snakemake 使用 `directory()` 管理部分完整工具输出目录，重跑时会重建这些目录。请勿将原始 reads 或重要数据的唯一副本放入其中。
 

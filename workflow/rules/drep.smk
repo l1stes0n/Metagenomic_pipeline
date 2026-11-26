@@ -6,7 +6,7 @@ if config.get("drep", {}).get("sample", False):
         rule drep_checkm2:
             input:
                 mags=MAGS,
-                qc=rules.mags_qc.output.qc
+                qc=lambda wc: mags_checkpoint_output(wc.sample)[0]
             output:
                 checkm2=directory(ROOT + "/06_drep/{sample}/checkm2")
             threads: 1
@@ -102,7 +102,7 @@ if config.get("drep", {}).get("sample", False):
 if config.get("drep", {}).get("cross_sample", False):
     rule drep_cross_checkm2:
         input:
-            mags=expand(MAGS_SOURCE, sample=SAMPLES),
+            mags=lambda wc: expand(MAGS_SOURCE, sample=samples_with_mags()),
             database=database_ready("checkm2")
         output:
             genomes=directory(ROOT + "/12_drep/input"),

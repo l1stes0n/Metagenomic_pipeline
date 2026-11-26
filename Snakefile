@@ -77,40 +77,171 @@ BAM = ROOT + "/03_mapping/{sample}/assembly.bam"
 BINNING = ROOT + "/04_binning/{sample}"
 REFINEMENT = ROOT + "/05_refinement/{sample}"
 REFINEMENT_MAGS = ROOT + "/05_refinement_mags/{sample}"
+MAGS_READY = ROOT + "/05_mags_ready/{sample}"
 REFINEM = ROOT + "/05_refinem/{sample}"
 MAGS = ROOT + "/06_mags/{sample}"
 MAGS_SOURCE = ROOT + "/06_drep/{sample}/mags" if DREP_SAMPLE else MAGS
+STATUS = ROOT + "/status/{sample}.tsv"
 
-if REFINEM_ENABLED:
-    # RefineM can lower completeness, so bins are re-checked by CheckM2 before export.
-    MAGS_BINS = REFINEM + "/qc"
-    MAGS_BINS_SUBDIR = "bins"
-elif REFINEMENT_ENABLED:
-    MAGS_BINS = REFINEMENT_MAGS
-    MAGS_BINS_SUBDIR = "bins"
-else:
+MAGS_BINS_SUBDIR = "bins"
+if not REFINEMENT_ENABLED:
     # Validation requires a single binner when refinement is disabled.
     MAGS_BINS = BINNING + "/" + BINNERS[0]
-    MAGS_BINS_SUBDIR = BINNERS[0] + "_bins"
+    BINNER_MAGS_SUBDIR = BINNERS[0] + "_bins"
 
-FINAL_TARGETS = expand(MAGS, sample=SAMPLES)
-if ABUNDANCE_CONTIG:
-    FINAL_TARGETS += expand(ROOT + "/09_abundance/{sample}/contig.tsv", sample=SAMPLES)
-if ABUNDANCE_GENOME:
-    FINAL_TARGETS += expand(ROOT + "/09_abundance/{sample}/genome.tsv", sample=SAMPLES)
-for enabled, folder in (("gtdbtk", "07_taxonomy"), ("genes", "08_genes"), ("bakta", "13_bakta"),
-                        ("checkm", "10_checkm"), ("checkm2", "11_checkm2")):
-    if config["analysis"][enabled]:
-        FINAL_TARGETS += expand(ROOT + "/" + folder + "/{sample}", sample=SAMPLES)
-if DREP_CROSS:
-    FINAL_TARGETS.append(ROOT + "/12_drep/mags")
+
+def mags_checkpoint_output(sample):
+    if REFINEM_ENABLED:
+        return checkpoints.mags_qc.get(sample=sample).output
+    if REFINEMENT_ENABLED:
+        return checkpoints.filter_final_mags.get(sample=sample).output
+    return checkpoints.mags_ready.get(sample=sample).output
+
+
+def mags_bins(wildcards):
+    return mags_checkpoint_output(wildcards.sample)[0]
+
+
+def samples_with_mags():
+    # A sample without qualified MAGs completes successfully; its MAG steps are skipped.
+    included = []
+    for sample in SAMPLES:
+        bins = Path(mags_checkpoint_output(sample)[0]) / MAGS_BINS_SUBDIR
+        if any(bins.iterdir()):
+            included.append(sample)
+    return included
+
+
+def collect_targets(wildcards):
+    samples = samples_with_mags()
+    targets = expand(STATUS, sample=SAMPLES)
+    targets += expand(MAGS, sample=samples)
+    if ABUNDANCE_CONTIG:
+        targets += expand(ROOT + "/09_abundance/{sample}/contig.tsv", sample=SAMPLES)
+    if ABUNDANCE_GENOME:
+        targets += expand(ROOT + "/09_abundance/{sample}/genome.tsv", sample=samples)
+    for enabled, folder in (("gtdbtk", "07_taxonomy"), ("genes", "08_genes"), ("bakta", "13_bakta"),
+                            ("checkm", "10_checkm"), ("checkm2", "11_checkm2")):
+        if config["analysis"][enabled]:
+            targets += expand(ROOT + "/" + folder + "/{sample}", sample=samples)
+    if DREP_CROSS and samples:
+        targets.append(ROOT + "/12_drep/mags")
+    return targets
+
+
+def sample_status_rows():
+    rows = []
+    for sample in SAMPLES:
+        path = Path(ROOT) / "status" / f"{sample}.tsv"
+        if path.exists():
+            lines = path.read_text().splitlines()
+            if len(lines) > 1:
+                _, outcome, detail = lines[1].split("\t")
+                rows.append((sample, outcome, detail))
+                continue
+        rows.append((sample, "software_failure", "no status recorded"))
+    return rows
+
+
+def print_sample_status():
+    print("sample\toutcome\tdetail")
+    for row in sample_status_rows():
+        print("\t".join(row))
+
+
+def per_sample_status_path(sample):
+    if REFINEM_ENABLED:
+        return Path(REFINEM.replace("{sample}", sample)) / "qc" / "sample_status.tsv"
+    if REFINEMENT_ENABLED:
+        return Path(REFINEMENT_MAGS.replace("{sample}", sample)) / "sample_status.tsv"
+    return Path(MAGS_READY.replace("{sample}", sample)) / "sample_status.tsv"
+
+
+onsuccess:
+    print_sample_status()
+
+
+onerror:
+    for sample in SAMPLES:
+        status_file = Path(ROOT) / "status" / f"{sample}.tsv"
+        if status_file.exists():
+            continue
+        status_file.parent.mkdir(parents=True, exist_ok=True)
+        source = per_sample_status_path(sample)
+        if source.exists():
+            status_file.write_text(source.read_text())
+        else:
+            status_file.write_text("sample\toutcome\tdetail\n"
+                                   f"{sample}\tsoftware_failure\tworkflow failed before this sample completed\n")
+    print_sample_status()
+
 
 wildcard_constraints:
     sample="(?:" + "|".join(__import__("re").escape(s) for s in SAMPLES) + ")"
 
+
+def status_source(wildcards):
+    return str(Path(mags_checkpoint_output(wildcards.sample)[0]) / "sample_status.tsv")
+
+
+def status_report(wildcards):
+    if REFINEM_ENABLED or REFINEMENT_ENABLED:
+        return str(Path(mags_checkpoint_output(wildcards.sample)[0]) / "bin_quality.tsv")
+    return ""
+
+
+rule sample_status:
+    input:
+        bins=mags_bins
+    output:
+        status=STATUS
+    threads: 1
+    resources:
+        slurm_partition=setting("prepare_mags", "partition"),
+        runtime=setting("prepare_mags", "runtime"),
+        slurm_account=config["slurm_account"]
+    params:
+        source=status_source,
+        report=status_report
+    log: "logs/sample_status/{sample}.log"
+    shell:
+        r"""
+        limit_threads 1
+        {{
+            mkdir -p "$(dirname {output.status:q})"
+            if [[ -s {params.source:q} ]]; then
+                cp {params.source:q} {output.status:q}
+                exit 0
+            fi
+            total=$(count_fasta {input.bins:q})
+            rows=0
+            report={params.report:q}
+            if [[ -n "$report" && -s "$report" ]]; then
+                rows=$(tail -n +2 "$report" | wc -l)
+            fi
+            if (( total > 0 )); then
+                write_sample_status {output.status:q} {wildcards.sample} ok "$total MAG(s)"
+            elif (( rows > 0 )); then
+                write_sample_status {output.status:q} {wildcards.sample} no_qualified_mags "0 of $rows bins passed"
+            elif [[ -n "$report" ]]; then
+                write_sample_status {output.status:q} {wildcards.sample} no_bins "no bins before quality filtering"
+            else
+                write_sample_status {output.status:q} {wildcards.sample} no_bins "no bins from binner"
+            fi
+        }} > {log:q} 2>&1
+        """
+
+
+rule collect:
+    input:
+        collect_targets
+    output:
+        touch(ROOT + "/.workflow_complete")
+
+
 rule all:
     input:
-        FINAL_TARGETS
+        ROOT + "/.workflow_complete"
     default_target: True
 
 include: "workflow/rules/preprocess.smk"

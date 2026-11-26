@@ -332,6 +332,8 @@ snakemake \
 
 `--jobs` limits concurrent jobs, while each rule's `threads` value controls its CPU request. Run Snakemake in `tmux` for long analyses. Rerun the same command to resume; the profile enables `rerun-incomplete`. It also enables `keep-going`: a failed job stops only the samples that depend on it, other samples continue, and the run exits with a non-zero status after listing the failed jobs. Failed jobs are retried twice, and `slurm-requeue` lets Slurm requeue them when the cluster allows it.
 
+MAG availability is decided by a checkpoint, so `--dry-run` lists the workflow only up to the MAG quality filter; downstream jobs for samples with MAGs are added after it runs.
+
 After the run finishes, or after a failure, summarize the run in a self-contained HTML report (statistics, provenance, and available results):
 
 ```bash
@@ -491,6 +493,21 @@ The `analysis` configuration can disable the following branches:
 
 Disabling the independent CheckM2 branch does not remove Binette's dependency on the CheckM2 database. Disabling the independent CheckM branch does not remove COMEBin's dependency on the CheckM1 database. The post-RefineM quality filter also uses CheckM2, so its database is still needed whenever RefineM filtering runs.
 
+### Sample Status and Empty Results
+
+A successful tool run can legitimately produce no bins or no qualified MAGs. These outcomes are recorded per sample and their MAG-dependent steps are skipped, while other samples continue.
+
+Each sample receives `results/status/<sample>.tsv` with one of:
+
+| Outcome | Meaning |
+| --- | --- |
+| `ok` | At least one MAG passed the quality filters |
+| `no_bins` | No bins were produced, or none survived RefineM filtering |
+| `no_qualified_mags` | Bins were produced but none passed the `mags` thresholds |
+| `software_failure` | A tool or rule failed; the run exits with a non-zero status |
+
+The same table is printed in the terminal when the run finishes. When RefineM is disabled, the `mags` thresholds are applied to Binette's final bins; when refinement is disabled, the single binner's output is used directly. If the run fails, samples that completed keep their recorded outcome and remaining samples are recorded as `software_failure`. Samples without MAGs are skipped by MAG-dependent branches, cross-sample dRep uses the samples with MAGs, and contig abundance still runs for every sample.
+
 ### Taxonomy
 
 GTDB-Tk classifies the final MAGs against the pinned GTDB R226 release with `classify_wf --skip_ani_screen`. pplacer threads are capped by `gtdbtk.pplacer_threads`. Results are written to `07_taxonomy/<sample>/`.
@@ -538,9 +555,10 @@ See the [CoverM documentation](https://github.com/wwood/CoverM).
 | `04_binning/depth/` | Shared per-contig depth and MaxBin2 abundance files (when a coverage-based binner is selected) |
 | `05_refinement/<sample>/` | Binette `final_bins/` and pre-filtering quality table (requires `refinement.enabled: true`) |
 | `05_refinement_mags/<sample>/` | Bins passing the `mags` thresholds, filtered with Binette's quality table (requires `refinement.enabled: true` and `refinem.enabled: false`) |
+| `05_mags_ready/<sample>/` | Single-binner bins prepared for MAG export (requires `refinement.enabled: false`) |
 | `05_refinem/<sample>/` | Scaffold statistics, outlier tables, filtered bins, and retention records (requires `refinement.enabled: true` and `refinem.enabled: true`) |
 | `05_refinem/<sample>/qc/` | CheckM2 quality report, `bin_quality.tsv`, and bins passing the final `mags` quality filter |
-| `06_mags/<sample>/*.fna` | Normalized per-sample MAGs; pre-dereplication input when `drep.sample` is enabled |
+| `06_mags/<sample>/*.fna` | Normalized per-sample MAGs; pre-dereplication input when `drep.sample` is enabled (absent when the sample has no qualified MAGs) |
 | `06_drep/<sample>/` | Within-sample dRep MAGs, CheckM2 report, and dRep output (when enabled) |
 | `12_drep/` | Cross-sample MAG pool, CheckM2 report, and dRep output (when enabled) |
 | `07_taxonomy/<sample>/` | GTDB-Tk taxonomy results |
@@ -549,10 +567,11 @@ See the [CoverM documentation](https://github.com/wwood/CoverM).
 | `09_abundance/<sample>/{contig,genome}.tsv` | CoverM abundance tables (controlled by `abundance.contig` and `abundance.genome`) |
 | `10_checkm/<sample>/quality_report.tsv` | CheckM assessment of final MAGs |
 | `11_checkm2/<sample>/quality_report.tsv` | CheckM2 quality report for final MAGs |
+| `status/<sample>.tsv` | Per-sample MAG outcome: `ok`, `no_bins`, `no_qualified_mags`, or `software_failure` |
 
 Each sample is assembled, binned, and quantified independently. CoverM uses the same assembly BAM as the binning stage. FASTA normalization preserves contig identifiers so that they remain consistent with BAM references.
 
-COMEBin receives a separate FASTA copy to prevent marker files from modifying the shared assembly directory. If any binner produces no bins, the corresponding rule fails instead of allowing an empty directory to continue downstream.
+COMEBin receives a separate FASTA copy to prevent marker files from modifying the shared assembly directory. Empty binner or refinement output is treated as a normal `no_bins` result for that sample; tool crashes still fail the run.
 
 Snakemake manages some complete tool-output directories with `directory()`. These directories are recreated during reruns. Do not place raw reads or the only copy of important data inside them.
 

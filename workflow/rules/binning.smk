@@ -31,7 +31,8 @@ if "comebin" in BINNERS:
                 run_comebin.sh -a {output.bins:q}/scaffolds.fasta -p {params.bamdir:q} \
                     -o {output.bins:q}/raw -t {threads}
                 {PYTHON:q} {BIN_UTILS:q} normalize \
-                    {output.bins:q}/raw/comebin_res/comebin_res_bins {output.bins:q}/comebin_bins --extension fa
+                    {output.bins:q}/raw/comebin_res/comebin_res_bins {output.bins:q}/comebin_bins \
+                    --extension fa --allow-empty
             }} > {log:q} 2>&1
             """
 
@@ -63,7 +64,7 @@ if "semibin2" in BINNERS:
                     --input-bam {input.bam:q} --environment global \
                     --output {output.bins:q}/raw --threads {threads}
                 {PYTHON:q} {BIN_UTILS:q} normalize \
-                    {output.bins:q}/raw/output_bins {output.bins:q}/semibin2_bins --extension fa
+                    {output.bins:q}/raw/output_bins {output.bins:q}/semibin2_bins --extension fa --allow-empty
             }} > {log:q} 2>&1
             """
 
@@ -99,7 +100,8 @@ if "metacat" in BINNERS:
                 MetaCAT cluster --fasta {input.assembly:q}/scaffolds.fasta \
                     --coverage {output.bins:q}/coverage.tsv --seed {output.bins:q}/seeds.tsv \
                     --output {output.bins:q}/raw/bin --threads {threads}
-                {PYTHON:q} {BIN_UTILS:q} normalize {output.bins:q}/raw {output.bins:q}/metacat_bins --extension fa
+                {PYTHON:q} {BIN_UTILS:q} normalize {output.bins:q}/raw {output.bins:q}/metacat_bins \
+                    --extension fa --allow-empty
             }} > {log:q} 2>&1
             """
 
@@ -154,7 +156,7 @@ if "metabat2" in BINNERS:
                 metabat2 -i {input.assembly:q}/scaffolds.fasta -a {input.depth:q} \
                     -o {output.bins:q}/raw/bin -m {params.min_contig_len} -t {threads}
                 {PYTHON:q} {BIN_UTILS:q} normalize {output.bins:q}/raw \
-                    {output.bins:q}/metabat2_bins --extension fa
+                    {output.bins:q}/metabat2_bins --extension fa --allow-empty
             }} > {log:q} 2>&1
             """
 
@@ -184,7 +186,7 @@ if "maxbin2" in BINNERS:
                     -abund {input.abundance:q} -out {output.bins:q}/raw/maxbin \
                     -thread {threads} -min_contig_length {params.min_contig_length}
                 {PYTHON:q} {BIN_UTILS:q} normalize {output.bins:q}/raw \
-                    {output.bins:q}/maxbin2_bins --extension fa
+                    {output.bins:q}/maxbin2_bins --extension fa --allow-empty
             }} > {log:q} 2>&1
             """
 
@@ -228,6 +230,13 @@ rule refinement:
         r"""
         limit_threads 1
         {{
+            if (( $(count_fasta_dirs {params.bin_dirs:q}) == 0 )); then
+                mkdir -p {output.refinement:q}/final_bins {output.refinement:q}/input_bins_quality_reports
+                printf 'name\torigin\tis_original\toriginal_name\tcompleteness\tcontamination\tscore\tcheckm2_model\tsize\tN50\tcoding_density\tcontig_count\n' \
+                    > {output.refinement:q}/final_bins_quality_reports.tsv
+                : > {output.refinement:q}/final_contig_to_bin.tsv
+                exit 0
+            fi
             binette --bin_dirs {params.bin_dirs:q} --contigs {input.assembly:q}/scaffolds.fasta \
                 --outdir {output.refinement:q} --threads {threads} --checkm2_db {params.checkm2_db:q} \
                 --min_completeness {params.completeness:q} --max_contamination {params.contamination:q} \
@@ -238,7 +247,7 @@ rule refinement:
         """
 
 
-rule filter_final_mags:
+checkpoint filter_final_mags:
     input:
         refinement=rules.refinement.output.refinement
     output:
@@ -257,18 +266,63 @@ rule filter_final_mags:
         limit_threads 1
         {{
             mkdir -p {output.filtered:q}/bins
+            total=$(count_fasta {input.refinement:q}/final_bins)
+            if (( total == 0 )); then
+                printf 'bin\tcompleteness\tcontamination\tstatus\n' > {output.filtered:q}/bin_quality.tsv
+                write_sample_status {output.filtered:q}/sample_status.tsv {wildcards.sample} no_bins "no bins from Binette"
+                exit 0
+            fi
             {PYTHON:q} {BIN_UTILS:q} filter-quality {input.refinement:q}/final_bins_quality_reports.tsv \
                 {input.refinement:q}/final_bins {output.filtered:q}/bins --extension fa \
-                --report-format binette \
+                --report-format binette --allow-empty \
                 --min-completeness {params.completeness} --max-contamination {params.contamination} \
                 --report {output.filtered:q}/bin_quality.tsv
+            kept=$(count_fasta {output.filtered:q}/bins)
+            if (( kept > 0 )); then
+                write_sample_status {output.filtered:q}/sample_status.tsv {wildcards.sample} ok "$kept MAG(s)"
+            else
+                write_sample_status {output.filtered:q}/sample_status.tsv {wildcards.sample} no_qualified_mags "0 of $total bins passed"
+            fi
         }} > {log:q} 2>&1
         """
 
 
+if not REFINEMENT_ENABLED:
+    checkpoint mags_ready:
+        input:
+            bins=MAGS_BINS
+        output:
+            ready=directory(MAGS_READY)
+        threads: 1
+        resources:
+            slurm_partition=setting("prepare_mags", "partition"),
+            runtime=setting("prepare_mags", "runtime"),
+            slurm_account=config["slurm_account"]
+        params:
+            source=lambda wc, input: str(Path(input.bins) / BINNER_MAGS_SUBDIR)
+        log: "logs/mags_ready/{sample}.log"
+        shell:
+            r"""
+            limit_threads 1
+            {{
+                mkdir -p {output.ready:q}/bins
+                total=$(count_fasta {params.source:q})
+                shopt -s nullglob
+                for bin in {params.source:q}/*.fa; do
+                    ln -s "$(readlink -f "$bin")" {output.ready:q}/bins/
+                done
+                if (( total > 0 )); then
+                    write_sample_status {output.ready:q}/sample_status.tsv {wildcards.sample} ok "$total MAG(s)"
+                else
+                    write_sample_status {output.ready:q}/sample_status.tsv {wildcards.sample} no_bins "no bins from binner"
+                fi
+            }} > {log:q} 2>&1
+            """
+
+
 rule prepare_mags:
     input:
-        bins=MAGS_BINS
+        bins=mags_bins
     output:
         mags=directory(MAGS)
     threads: setting("prepare_mags", "threads")

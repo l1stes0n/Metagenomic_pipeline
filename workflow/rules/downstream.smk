@@ -140,7 +140,7 @@ if REFINEM_ENABLED:
     # Reuse mags_qc rows; only the MAGs that survived the final filter are exported.
     rule checkm2:
         input:
-            qc=rules.mags_qc.output.qc,
+            qc=lambda wc: mags_checkpoint_output(wc.sample)[0],
             mags=MAGS_SOURCE,
         output:
             qc=directory(ROOT + "/11_checkm2/{sample}")
