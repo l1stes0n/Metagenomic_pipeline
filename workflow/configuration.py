@@ -104,7 +104,7 @@ def validate_config(config):
         value = drep.get(key, default)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 < value <= 1:
             raise ValueError(f"drep.{key} must be a number between 0 and 1")
-    for key, default in (("completeness", 50), ("contamination", 50)):
+    for key, default in (("completeness", 50), ("contamination", 10)):
         value = drep.get(key, default)
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not 0 <= value <= 100:
             raise ValueError(f"drep.{key} must be a number between 0 and 100")
@@ -159,8 +159,8 @@ def validate_config(config):
     mags = config.get("mags", {})
     if not isinstance(mags, dict):
         raise ValueError("mags configuration must be a mapping")
-    for key in ("completeness", "contamination"):
-        value = mags.get(key, 50)
+    for key, default in (("completeness", 50), ("contamination", 10)):
+        value = mags.get(key, default)
         if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 100:
             raise ValueError(f"mags.{key} must be an integer between 0 and 100")
     if not config["refinement"].get("enabled", True):

@@ -465,7 +465,7 @@ scaffold_stats -> outliers -> filter_bins
 
 RefineM 需要 `refinement.enabled: true`。可在 `refinem` 中修改这些参数，或设置 `enabled: false` 关闭过滤。空 bin 会从最终结果中删除并记录在 `bin_retention.tsv` 中；如果没有任何 bin 保留，规则将失败。
 
-由于 RefineM 会移除 contig，可能降低 bin 的完整度，因此过滤后的 bins 会先用 CheckM2 重新评估，再导出为最终 MAGs：低于 `mags.completeness` 或高于 `mags.contamination`（默认均为 50）的 bin 会被移除并记录在 `bin_quality.tsv` 中。
+由于 RefineM 会移除 contig，可能降低 bin 的完整度，因此过滤后的 bins 会先用 CheckM2 重新评估，再导出为最终 MAGs：低于 `mags.completeness`（默认 50）或高于 `mags.contamination`（默认 10）的 bin 会被移除并记录在 `bin_quality.tsv` 中。
 
 参见 [RefineM 官方污染识别流程](https://github.com/donovan-h-parks/RefineM#identifying-potential-contamination)。
 
@@ -476,7 +476,7 @@ dRep 为可选步骤，由 `drep.sample` 和 `drep.cross_sample` 控制（默认
 - 样本内（`drep.sample`）：对每个样本归一化后的 MAGs 先用 CheckM2 评估质量，再去冗余；后续所有下游分支改用 `06_drep/<sample>/mags/`。
 - 跨样本（`drep.cross_sample`）：汇总所有样本的最终 MAGs 去冗余，输出到 `12_drep/mags/`。
 
-阈值在 `drep` 中配置：`ani`（`-sa`，默认 0.95）、`coverage`（`-nc`，默认 0.1）、`completeness`（`-comp`，默认 50）、`contamination`（`-con`，默认 50）、`min_length`（`-l`，默认 50000）。CheckM2 质量通过 `--genomeInfo` 传入，其余 dRep 参数保持默认。去冗余前的 CheckM2 报告与下游 CheckM/CheckM2 分支相互独立。
+阈值在 `drep` 中配置：`ani`（`-sa`，默认 0.95）、`coverage`（`-nc`，默认 0.1）、`completeness`（`-comp`，默认 50）、`contamination`（`-con`，默认 10）、`min_length`（`-l`，默认 50000）。CheckM2 质量通过 `--genomeInfo` 传入，其余 dRep 参数保持默认。去冗余前的 CheckM2 报告与下游 CheckM/CheckM2 分支相互独立。
 
 参见 [dRep 文档](https://drep.readthedocs.io/en/latest/)。
 

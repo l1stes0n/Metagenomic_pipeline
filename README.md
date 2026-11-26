@@ -465,7 +465,7 @@ It uses the assembly FASTA, Binette bins, and the original assembly BAM. Default
 
 RefineM requires `refinement.enabled: true`. Configure these values under `refinem`, or set `enabled: false` to disable filtering. Empty bins are removed and recorded in `bin_retention.tsv`; the rule fails if no bins remain.
 
-Because RefineM removes contigs, it can lower a bin's completeness. The filtered bins are therefore re-assessed with CheckM2 before the final MAGs are exported: bins below `mags.completeness` or above `mags.contamination` (both default 50) are removed and listed in `bin_quality.tsv`.
+Because RefineM removes contigs, it can lower a bin's completeness. The filtered bins are therefore re-assessed with CheckM2 before the final MAGs are exported: bins below `mags.completeness` (default 50) or above `mags.contamination` (default 10) are removed and listed in `bin_quality.tsv`.
 
 See the [official RefineM contamination-identification workflow](https://github.com/donovan-h-parks/RefineM#identifying-potential-contamination).
 
@@ -476,7 +476,7 @@ dRep is optional and controlled by `drep.sample` and `drep.cross_sample` (both d
 - Within-sample (`drep.sample`): each sample's normalized MAGs are quality-checked with CheckM2 and dereplicated before the downstream branches, which then read `06_drep/<sample>/mags/`.
 - Cross-sample (`drep.cross_sample`): the final per-sample MAGs of all samples are pooled and dereplicated into `12_drep/mags/`.
 
-Thresholds are configured under `drep`: `ani` (`-sa`, default 0.95), `coverage` (`-nc`, default 0.1), `completeness` (`-comp`, default 50), `contamination` (`-con`, default 50), and `min_length` (`-l`, default 50000). CheckM2 quality is passed through `--genomeInfo` and all other dRep settings keep their defaults. The pre-dereplication CheckM2 reports are separate from the downstream CheckM and CheckM2 branches.
+Thresholds are configured under `drep`: `ani` (`-sa`, default 0.95), `coverage` (`-nc`, default 0.1), `completeness` (`-comp`, default 50), `contamination` (`-con`, default 10), and `min_length` (`-l`, default 50000). CheckM2 quality is passed through `--genomeInfo` and all other dRep settings keep their defaults. The pre-dereplication CheckM2 reports are separate from the downstream CheckM and CheckM2 branches.
 
 See the [dRep documentation](https://drep.readthedocs.io/en/latest/).
 

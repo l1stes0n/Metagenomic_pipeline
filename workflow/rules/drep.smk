@@ -75,7 +75,7 @@ if config.get("drep", {}).get("sample", False):
             ani=config.get("drep", {}).get("ani", 0.95),
             coverage=config.get("drep", {}).get("coverage", 0.1),
             completeness=config.get("drep", {}).get("completeness", 50),
-            contamination=config.get("drep", {}).get("contamination", 50),
+            contamination=config.get("drep", {}).get("contamination", 10),
             min_length=config.get("drep", {}).get("min_length", 50000)
         conda: ENVS["drep"]
         log: "logs/drep_sample/{sample}.log"
@@ -157,7 +157,7 @@ if config.get("drep", {}).get("cross_sample", False):
             ani=config.get("drep", {}).get("ani", 0.95),
             coverage=config.get("drep", {}).get("coverage", 0.1),
             completeness=config.get("drep", {}).get("completeness", 50),
-            contamination=config.get("drep", {}).get("contamination", 50),
+            contamination=config.get("drep", {}).get("contamination", 10),
             min_length=config.get("drep", {}).get("min_length", 50000)
         conda: ENVS["drep"]
         log: "logs/drep_cross.log"

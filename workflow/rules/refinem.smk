@@ -102,7 +102,7 @@ rule mags_qc:
         bins=lambda wc, input: str(Path(input.filtered) / "bins"),
         checkm2_db=lambda wc: checkm2_database_file(),
         completeness=config.get("mags", {}).get("completeness", 50),
-        contamination=config.get("mags", {}).get("contamination", 50),
+        contamination=config.get("mags", {}).get("contamination", 10),
     conda: ENVS["checkm2"]
     log: "logs/mags_qc/{sample}.log"
     shell:
