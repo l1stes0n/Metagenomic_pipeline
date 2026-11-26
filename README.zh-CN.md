@@ -508,6 +508,8 @@ CheckM 和 CheckM2 会对 **RefineM 过滤后**的最终 MAGs 重新评估。Bin
 
 运行结束时会在终端打印同样的状态表。未启用 RefineM 时，`mags` 阈值会应用到 Binette 的最终 bins；未启用 refinement 时直接使用唯一分箱工具的输出。如果运行失败，已完成的样本保留各自状态，其余样本记为 `software_failure`。没有 MAGs 的样本会跳过依赖 MAGs 的分支；样本间 dRep 只使用有 MAGs 的样本，contig 丰度仍对所有样本运行。
 
+MAG 目标按样本独立解析，因此某个样本软件失败不会阻塞其他样本的 MAG 下游。若样本在 MAG checkpoint 之前或之中失败，它没有可确定的 MAG 集合，样本间 dRep 无法包含该样本且不会运行，但其余样本的独立分支仍会完成。
+
 ### 分类注释
 
 GTDB-Tk 使用 `classify_wf --skip_ani_screen` 基于固定的 GTDB R226 版本对最终 MAGs 进行分类注释，pplacer 线程数由 `gtdbtk.pplacer_threads` 限制。结果输出到 `07_taxonomy/<sample>/`。

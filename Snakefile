@@ -113,21 +113,20 @@ def samples_with_mags():
     return included
 
 
-def collect_targets(wildcards):
-    samples = samples_with_mags()
-    targets = expand(STATUS, sample=SAMPLES)
-    targets += expand(MAGS, sample=samples)
+def sample_targets(wildcards):
+    sample = wildcards.sample
+    targets = [STATUS.replace("{sample}", sample)]
+    bins = Path(mags_checkpoint_output(sample)[0]) / MAGS_BINS_SUBDIR
+    if any(bins.iterdir()):
+        targets.append(MAGS.replace("{sample}", sample))
+        if ABUNDANCE_GENOME:
+            targets.append((ROOT + "/09_abundance/{sample}/genome.tsv").replace("{sample}", sample))
+        for enabled, folder in (("gtdbtk", "07_taxonomy"), ("genes", "08_genes"), ("bakta", "13_bakta"),
+                                ("checkm", "10_checkm"), ("checkm2", "11_checkm2")):
+            if config["analysis"][enabled]:
+                targets.append((ROOT + "/" + folder + "/{sample}").replace("{sample}", sample))
     if ABUNDANCE_CONTIG:
-        targets += expand(ROOT + "/09_abundance/{sample}/contig.tsv", sample=SAMPLES)
-    if ABUNDANCE_GENOME:
-        targets += expand(ROOT + "/09_abundance/{sample}/genome.tsv", sample=samples)
-    for enabled, folder in (("gtdbtk", "07_taxonomy"), ("genes", "08_genes"), ("bakta", "13_bakta"),
-                            ("checkm", "10_checkm"), ("checkm2", "11_checkm2")):
-        if config["analysis"][enabled]:
-            targets += expand(ROOT + "/" + folder + "/{sample}", sample=samples)
-    if DREP_CROSS and samples:
-        targets.append(ROOT + "/12_drep/mags")
-    targets.append(STATUS_SUMMARY)
+        targets.append((ROOT + "/09_abundance/{sample}/contig.tsv").replace("{sample}", sample))
     return targets
 
 
@@ -263,16 +262,21 @@ rule status_summary:
         """
 
 
-rule collect:
+rule sample_results:
     input:
-        collect_targets
+        sample_targets
     output:
-        touch(ROOT + "/.workflow_complete")
+        touch(ROOT + "/.sample_done/{sample}")
+
+
+ALL_TARGETS = expand(ROOT + "/.sample_done/{sample}", sample=SAMPLES) + [STATUS_SUMMARY]
+if DREP_CROSS:
+    ALL_TARGETS.append(ROOT + "/12_drep/mags")
 
 
 rule all:
     input:
-        ROOT + "/.workflow_complete"
+        ALL_TARGETS
     default_target: True
 
 include: "workflow/rules/preprocess.smk"

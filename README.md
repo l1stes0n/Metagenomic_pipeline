@@ -508,6 +508,8 @@ Each sample receives `results/status/<sample>.tsv` with one of the outcomes belo
 
 The same table is printed in the terminal when the run finishes. When RefineM is disabled, the `mags` thresholds are applied to Binette's final bins; when refinement is disabled, the single binner's output is used directly. If the run fails, samples that completed keep their recorded outcome and remaining samples are recorded as `software_failure`. Samples without MAGs are skipped by MAG-dependent branches, cross-sample dRep uses the samples with MAGs, and contig abundance still runs for every sample.
 
+MAG targets are resolved per sample, so a software failure in one sample does not block the other samples' MAG-dependent branches. A sample that fails before or at its MAG checkpoint has no resolved MAG set; cross-sample dRep then cannot include it and is not run, while the remaining per-sample branches still complete.
+
 ### Taxonomy
 
 GTDB-Tk classifies the final MAGs against the pinned GTDB R226 release with `classify_wf --skip_ani_screen`. pplacer threads are capped by `gtdbtk.pplacer_threads`. Results are written to `07_taxonomy/<sample>/`.
