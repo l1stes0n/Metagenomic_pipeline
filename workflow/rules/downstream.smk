@@ -136,30 +136,8 @@ rule checkm:
         """
 
 
-if REFINEM_ENABLED and not DREP_SAMPLE:
-    # These MAGs are unchanged copies of the bins checked by mags_qc.
-    rule checkm2:
-        input:
-            qc=rules.mags_qc.output.qc
-        output:
-            qc=directory(ROOT + "/11_checkm2/{sample}")
-        threads: 1
-        resources:
-            slurm_partition=setting("checkm2", "partition"),
-            runtime=setting("checkm2", "runtime"),
-            slurm_account=config["slurm_account"]
-        log: "logs/checkm2/{sample}.log"
-        shell:
-            r"""
-            limit_threads 1
-            {{
-                mkdir -p {output.qc:q}
-                cp -a {input.qc:q}/checkm2/. {output.qc:q}/
-                require_nonempty {output.qc:q}/quality_report.tsv
-            }} > {log:q} 2>&1
-            """
-elif REFINEM_ENABLED:
-    # dRep only removes genomes, so reuse the mags_qc rows of the survivors.
+if REFINEM_ENABLED:
+    # Reuse mags_qc rows; only the MAGs that survived the final filter are exported.
     rule checkm2:
         input:
             qc=rules.mags_qc.output.qc,

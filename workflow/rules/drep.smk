@@ -22,7 +22,8 @@ if config.get("drep", {}).get("sample", False):
                 limit_threads 1
                 {{
                     mkdir -p {output.checkm2:q}
-                    cp {input.qc:q}/checkm2/quality_report.tsv {output.checkm2:q}/quality_report.tsv
+                    {PYTHON:q} {BIN_UTILS:q} subset-quality {input.qc:q}/checkm2/quality_report.tsv \
+                        {input.mags:q} {output.checkm2:q}/quality_report.tsv
                     {PYTHON:q} {params.converter:q} --report {output.checkm2:q}/quality_report.tsv \
                         --genomes {input.mags:q} --output {output.checkm2:q}/genome_info.csv
                     require_nonempty {output.checkm2:q}/quality_report.tsv {output.checkm2:q}/genome_info.csv
