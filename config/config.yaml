@@ -99,7 +99,7 @@ refinement:
   completeness: 50
   contamination: 10
   # Binette parameter
-  contamination_weight: 2.0
+  contamination_weight: 5.0
   min_length: 200000
   max_length: 10000000
 
