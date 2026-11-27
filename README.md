@@ -179,23 +179,12 @@ See the [Snakemake documentation on integrated package management and post-deplo
 
 ### GPU Installation and Runtime Requirements
 
-The default GPU software stack targets Linux x86_64. The configured runtime baseline on GPU nodes is:
+GPU support requires CUDA-enabled PyTorch and CuPy versions that match the GPU node driver. The versions pinned in this repository were tested on driver 535.129.03 (CUDA 12.2); CUDA, PyTorch, and CuPy versions must be compatible with your own driver and CUDA runtime. With the default setup, the environment hooks install:
 
-- **glibc 2.28 or newer**
-- **NVIDIA driver 560.35.05 or newer**
+- COMEBin and SemiBin2: `pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu121`
+- MetaCAT: `pip install "cupy-cuda12x[ctk]"`
 
-COMEBin uses CUDA 12.6 PyTorch, and MetaCAT uses CUDA 12.6 CuPy. The CUDA 12.0 build used by SemiBin2 can run with the same driver baseline.
-
-The driver requirement follows the [NVIDIA CUDA 12.6 Update 3 release notes](https://docs.nvidia.com/cuda/archive/12.6.3/cuda-toolkit-release-notes/index.html). Different cluster configurations can be supported by supplying existing environments or custom YAML definitions.
-
-The following configuration allows Conda to resolve GPU environments on a submission node without a GPU:
-
-```yaml
-software:
-  conda_cuda_override: "12.6"
-```
-
-This setting affects Conda dependency resolution only. It does not install drivers or configure Slurm. An external `CONDA_OVERRIDE_CUDA` takes precedence; an empty value enables automatic detection.
+`software.conda_cuda_override` only affects Conda dependency resolution; it does not install drivers or select the pip wheels. Leave it empty for auto-detection, or set it only if Conda-resolved packages need a specific CUDA version.
 
 Each GPU binning job validates CUDA after allocation and fails instead of silently falling back to the CPU.
 

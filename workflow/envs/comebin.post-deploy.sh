@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 # Snakemake copies this hook beside its hashed environment: keep it standalone.
+# The login node has no GPU, so torch is installed from the CUDA 12.1 wheels.
 # No GPU or CheckM reference database is required until an analysis job runs.
 : "${CONDA_PREFIX:?Snakemake must activate the managed Conda environment}"
 python -I - "$CONDA_PREFIX" <<'PY'
@@ -9,7 +10,6 @@ import json
 import os
 from pathlib import Path
 import platform
-import re
 import shutil
 import subprocess
 import sys
@@ -21,10 +21,8 @@ import urllib.request
 
 VERSION = "1.1.0"
 SOURCE_URL = "https://github.com/ziyewang/COMEBin/archive/refs/tags/1.1.0.tar.gz"
-TORCH_URL = (
-    "https://download-r2.pytorch.org/whl/cu126/"
-    "torch-2.13.0%2Bcu126-cp311-cp311-manylinux_2_28_x86_64.whl"
-)
+TORCH_VERSION = "2.5.1"
+TORCH_INDEX = "https://download.pytorch.org/whl/cu121"
 REQUIRED = (
     "COMEBin/run_comebin.sh", "COMEBin/main.py",
     "auxiliary/bacar_marker.hmm", "auxiliary/marker.hmm",
@@ -64,15 +62,6 @@ def extract_source(archive, destination):
     return root
 
 
-def write_constraints(destination):
-    versions = {}
-    for distribution in importlib.metadata.distributions():
-        name = distribution.metadata.get("Name", "")
-        if re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
-            versions[name] = distribution.version
-    destination.write_text("".join(f"{name}=={version}\n" for name, version in sorted(versions.items())))
-
-
 def main():
     prefix = Path(sys.argv[1]).resolve()
     if Path(sys.prefix).resolve() != prefix:
@@ -81,9 +70,6 @@ def main():
         raise RuntimeError("The managed COMEBin environment requires Linux x86_64")
     if sys.version_info[:2] != (3, 11):
         raise RuntimeError("The pinned COMEBin/PyTorch environment requires Python 3.11")
-    libc_name, libc_version = platform.libc_ver()
-    if libc_name != "glibc" or tuple(map(int, libc_version.split(".")[:2])) < (2, 28):
-        raise RuntimeError("The pinned PyTorch CUDA wheel requires glibc >=2.28")
     share = prefix / "share"
     share.mkdir(exist_ok=True)
     with tempfile.TemporaryDirectory(prefix="comebin-install-", dir=share) as temporary:
@@ -91,15 +77,13 @@ def main():
         archive = work / "COMEBin-1.1.0.tar.gz"
         download(SOURCE_URL, archive)
         extracted = extract_source(archive, work)
-        constraints = work / "conda-packages.txt"
-        write_constraints(constraints)
         subprocess.run([
             sys.executable, "-I", "-m", "pip", "--isolated", "install", "--no-input",
-            "--only-binary=:all:", "--index-url", "https://download.pytorch.org/whl/cu126",
-            "--constraint", str(constraints), TORCH_URL,
+            "--index-url", TORCH_INDEX, "torch==" + TORCH_VERSION,
         ], check=True)
-        if importlib.metadata.version("torch") != "2.13.0+cu126":
-            raise RuntimeError("The installed PyTorch does not match the pinned CUDA build")
+        installed = importlib.metadata.version("torch")
+        if installed != TORCH_VERSION + "+cu121":
+            raise RuntimeError("The installed PyTorch does not match the CUDA 12.1 build: " + installed)
         destination = share / ("comebin-" + VERSION)
         if destination.exists():
             raise RuntimeError("COMEBin installation destination already exists: " + str(destination))
@@ -112,7 +96,7 @@ def main():
         subprocess.run([str(link), "-V"], check=True)
         (destination / "installation.json").write_text(json.dumps({
             "version": VERSION, "source_url": SOURCE_URL,
-            "torch_url": TORCH_URL,
+            "torch_version": TORCH_VERSION, "torch_index": TORCH_INDEX,
         }, indent=2) + "\n")
 
 

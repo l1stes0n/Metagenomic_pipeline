@@ -11,7 +11,7 @@ partitions:
 slurm_account: ""
 
 software:
-  # NVIDIA driver >=560.35.05, glibc >=2.28.
+  # The GPU driver must support the installed CUDA 12.1 wheels (tested: 535.129.03 / CUDA 12.2).
   # CONDA_OVERRIDE_CUDA cuda version, set as empty string for auto detect.
   conda_cuda_override: ""
 

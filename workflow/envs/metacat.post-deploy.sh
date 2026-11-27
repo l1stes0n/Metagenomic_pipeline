@@ -5,6 +5,7 @@ set -euo pipefail
 : "${CONDA_PREFIX:?Snakemake must activate the managed Conda environment}"
 python -I - "$CONDA_PREFIX" <<'PY'
 import importlib.metadata
+import importlib.util
 import json
 from pathlib import Path
 import platform
@@ -18,6 +19,7 @@ import urllib.request
 
 VERSION = "1.0.6"
 WHEEL_URL = "https://github.com/liu-congcong/MetaCAT/releases/download/v1.0.6/metacat-1.0.6-py3-none-any.whl"
+CUPY_SPEC = "cupy-cuda12x[ctk]"
 
 
 def download(url, destination):
@@ -46,6 +48,16 @@ def main():
             sys.executable, "-I", "-m", "pip", "--isolated", "install", "--no-input",
             "--no-deps", str(wheel),
         ], check=True)
+        subprocess.run([
+            sys.executable, "-I", "-m", "pip", "--isolated", "install", "--no-input", CUPY_SPEC,
+        ], check=True)
+    try:
+        importlib.metadata.version("cupy-cuda12x")
+    except importlib.metadata.PackageNotFoundError as error:
+        raise RuntimeError("The CUDA 12 CuPy package was not installed") from error
+    spec = importlib.util.find_spec("cupy")
+    if spec is None:
+        raise RuntimeError("The CuPy module is missing from the environment")
     distribution = importlib.metadata.distribution("MetaCAT")
     if distribution.version != VERSION:
         raise RuntimeError("MetaCAT installation version does not match the pinned release")
@@ -63,7 +75,7 @@ def main():
     manifest = prefix / "share/metacat-installation.json"
     manifest.parent.mkdir(exist_ok=True)
     manifest.write_text(json.dumps({
-        "version": VERSION, "wheel_url": WHEEL_URL,
+        "version": VERSION, "wheel_url": WHEEL_URL, "cupy_spec": CUPY_SPEC,
     }, indent=2) + "\n")
 
 

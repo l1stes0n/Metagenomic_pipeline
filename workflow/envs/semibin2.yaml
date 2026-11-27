@@ -1,8 +1,7 @@
 channels: [conda-forge, bioconda, nodefaults]
 dependencies:
   - python=3.11
-  - semibin=2.5.0
-  # Require the CUDA build rather than allowing a CPU-only PyTorch solution.
-  - pytorch-gpu=2.5.1
-  - cuda-version=12.0
-  # NVIDIA drivers are supplied by the allocated cluster GPU node.
+  - pip
+  - semibin=2.4.1
+  # The hook installs PyTorch 2.5.1 from the official CUDA 12.1 wheels.
+  # CUDA/torch versions may be adjusted there as long as they match the driver.

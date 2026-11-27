@@ -1,8 +1,8 @@
 channels: [conda-forge, bioconda, nodefaults]
 dependencies:
-  # MetaCAT's official 1.0.6 wheel is installed by the same-stem hook without
-  # modifying Conda dependencies. CuPy includes the matching CUDA runtime.
-  # Linux x86_64; GPU jobs require NVIDIA driver >=560.35.05.
+  # MetaCAT's official 1.0.6 wheel and CuPy (cupy-cuda12x[ctk]) are installed
+  # by the same-stem hook instead of Conda.
+  # Linux x86_64; the GPU driver must support the installed CUDA 12.x runtime.
   - python=3.12
   - pip
   - numpy
@@ -11,5 +11,3 @@ dependencies:
   - scikit-learn
   - threadpoolctl
   - statsmodels
-  - cupy=13.6
-  - cuda-version=12.6

@@ -179,23 +179,12 @@ YAML 路径表示由 Snakemake 创建和管理环境。普通环境名或环境�
 
 ### GPU 安装与运行要求
 
-默认 GPU 软件栈面向 Linux x86_64，GPU 节点的运行基线为：
+GPU 支持需要与 GPU 节点驱动匹配的 CUDA 版 PyTorch 与 CuPy。仓库中固定的版本仅在 535.129.03（CUDA 12.2）环境下测试；CUDA、PyTorch、CuPy 的版本必须与你的驱动和 CUDA runtime 兼容。使用默认配置时，环境 hook 会安装：
 
-- **glibc 2.28 或更高版本**
-- **NVIDIA 驱动 560.35.05 或更高版本**
+- COMEBin 与 SemiBin2：`pip install torch==2.5.1 --index-url https://download.pytorch.org/whl/cu121`
+- MetaCAT：`pip install "cupy-cuda12x[ctk]"`
 
-COMEBin 使用 CUDA 12.6 版 PyTorch，MetaCAT 使用 CUDA 12.6 版 CuPy。SemiBin2 使用的 CUDA 12.0 构建可在相同的驱动基线上运行。
-
-驱动要求依据 [NVIDIA CUDA 12.6 Update 3 发布说明](https://docs.nvidia.com/cuda/archive/12.6.3/cuda-toolkit-release-notes/index.html)。如集群配置不同，可通过已有环境或自定义 YAML 覆盖默认配置。
-
-以下配置允许 Conda 在没有 GPU 的提交节点上解析 GPU 环境：
-
-```yaml
-software:
-  conda_cuda_override: "12.6"
-```
-
-该设置只影响 Conda 的依赖解析，不会安装驱动或配置 Slurm。外部定义的 `CONDA_OVERRIDE_CUDA` 优先级更高；配置为空时使用自动检测。
+`software.conda_cuda_override` 只影响 Conda 的依赖解析，不会安装驱动或选择 pip wheel。保持为空以自动检测；仅当 Conda 解析的软件包需要特定 CUDA 版本时才设置。
 
 每个 GPU 分箱任务都会在获得 GPU 资源后验证 CUDA。如果验证失败，任务将直接终止，而不会静默回退到 CPU。
 
